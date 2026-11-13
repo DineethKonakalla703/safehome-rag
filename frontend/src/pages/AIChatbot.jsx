@@ -174,6 +174,7 @@ export default function AIChatbot() {
                 .map(([key, value]) => `${key}: ${value}`)
                 .join(' · ')}
             </small>
+            {error && <p className="form-error" style={{ color: '#e53e3e', marginTop: '6px', fontSize: '0.82rem' }}>{error}</p>}
           </div>
           <div className="inline-action">
             <button className="secondary-button" onClick={cancel} disabled={busy}>

@@ -43,6 +43,19 @@ app.use('/api', apiLimiter);
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use('/uploads', express.static(path.resolve(rootDir, '../uploads'), { dotfiles: 'deny', index: false, maxAge: '1d' }));
 
+app.get('/', (req, res) => {
+  res.json({
+    service: 'SafeHome-RAG Backend API',
+    status: 'running',
+    version: '2.0.0',
+    frontendUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+    message: 'Backend API is running. To access the web interface and dashboard, open the frontend at http://localhost:5173',
+    endpoints: {
+      health: '/api/health',
+      readiness: '/api/readiness',
+    },
+  });
+});
 app.get('/api/health', (req, res) => res.json({ success: true, data: { status: 'ok', service: 'SafeHome-RAG API', mongodb: databaseStatus(), timestamp: new Date().toISOString() } }));
 app.get('/api/readiness', (req, res) => { const ready = databaseStatus() === 'connected'; res.status(ready ? 200 : 503).json({ success: ready, data: { status: ready ? 'ready' : 'not-ready', mongodb: databaseStatus() } }); });
 app.use('/api/auth', authRoutes);

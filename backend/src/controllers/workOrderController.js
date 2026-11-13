@@ -47,6 +47,18 @@ export const updateWorkOrderStatus = asyncHandler(async (req, res) => {
   if (!['Assigned', 'In Progress', 'Completed', 'Cancelled'].includes(req.body.status)) throw new AppError(400, 'Invalid work order status.');
   const record = await WorkOrder.findOne({ workOrderId: req.params.id, ...filterFor(req.user) });
   if (!record) throw new AppError(404, 'Work order not found.');
+
+  // Strict completion validation: technician must provide both photo proof and resolution text
+  if (req.body.status === 'Completed') {
+    if (!record.completionImage?.fileUrl) {
+      throw new AppError(400, 'A verified work completion photo is mandatory before marking work as completed. Please attach photo evidence.');
+    }
+    const note = (req.body.completionNote !== undefined ? req.body.completionNote : record.completionNote || '').trim();
+    if (note.length < 10) {
+      throw new AppError(400, 'Detailed resolution notes (minimum 10 characters) are mandatory before marking work as completed.');
+    }
+  }
+
   record.status = req.body.status;
   if (req.body.completionNote !== undefined) record.completionNote = req.body.completionNote;
   if (record.status === 'Completed') record.completedAt = new Date();
@@ -74,6 +86,15 @@ export const uploadWorkOrderCompletionImage = asyncHandler(async (req, res) => {
   if (!record) {
     await fs.unlink(filePath).catch(() => {});
     throw new AppError(404, 'Work order not found in your access scope.');
+  }
+
+  // Strict completion validation: resolution notes are mandatory when completing
+  if (req.body.status === 'Completed') {
+    const note = (req.body.completionNote !== undefined ? req.body.completionNote : record.completionNote || '').trim();
+    if (note.length < 10) {
+      await fs.unlink(filePath).catch(() => {});
+      throw new AppError(400, 'Detailed resolution notes (minimum 10 characters) are mandatory before marking work as completed.');
+    }
   }
 
   const completionImage = {

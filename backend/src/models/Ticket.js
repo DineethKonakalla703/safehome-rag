@@ -14,7 +14,7 @@ const commentSchema = new mongoose.Schema({
 
 const attachmentSchema = new mongoose.Schema({
   attachmentId: { type: String, required: true }, fileName: { type: String, required: true }, originalName: { type: String, required: true }, mimeType: { type: String, required: true }, size: { type: Number, required: true }, storageType: { type: String, enum: ['local', 's3', 'cloudinary'], default: 'local' }, fileUrl: { type: String, required: true }, uploadedBy: { type: String, required: true }, uploadedAt: { type: Date, default: Date.now },
-  aiImageAnalysis: { detectedIssue: String, visibleSafetyRisk: Boolean, riskType: { type: String, default: null }, observations: { type: [String], default: [] }, confidence: { type: Number, min: 0, max: 1 }, provider: String, modelVersion: String, fallbackUsed: Boolean, analyzedAt: Date },
+  aiImageAnalysis: { detectedIssue: String, visibleSafetyRisk: Boolean, riskType: { type: mongoose.Schema.Types.Mixed, default: null }, observations: { type: [String], default: [] }, confidence: { type: Number, min: 0, max: 1 }, provider: String, modelVersion: String, fallbackUsed: Boolean, analyzedAt: Date },
 }, { _id: false });
 
 const schema = new mongoose.Schema({

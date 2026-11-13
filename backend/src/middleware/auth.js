@@ -20,8 +20,8 @@ export const authorize = (...roles) => (req, res, next) => {
 };
 
 export function scopedFilter(user, { residentField = 'residentId', blockField = 'blockId', technicianField = 'technicianId' } = {}) {
-  if (user.role === 'MAIN_ADMIN' || user.role === 'FACILITY_MANAGER') return {};
-  if (user.role === 'BLOCK_SUB_ADMIN' || user.role === 'SECURITY') return { [blockField]: user.blockId };
+  if (user.role === 'MAIN_ADMIN' || user.role === 'FACILITY_MANAGER' || user.role === 'SECURITY') return {};
+  if (user.role === 'BLOCK_SUB_ADMIN') return { [blockField]: user.blockId };
   if (user.role === 'RESIDENT') return { [residentField]: user.userId };
   if (user.role === 'TECHNICIAN') return { [technicianField]: user.technicianId || '__none__' };
   return { _id: null };

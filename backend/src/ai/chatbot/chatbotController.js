@@ -1,14 +1,15 @@
 import AIConversation from '../../models/AIConversation.js';
 import { nextPublicId } from '../../utils/http.js';
 import { writeAIAudit } from '../aiAuditLogger.js';
-import { normalizeEntities } from './entityExtractor.js';
+import { normalizeEntities, normalizeEntitiesAsync } from './entityExtractor.js';
 import { detectIntent } from './intentDetector.js';
 import { canUseIntent, sensitiveIntent } from './permissionGuard.js';
 import { routeTool } from './toolRouter.js';
 import { consumeConfirmation, createConfirmation } from './confirmationStore.js';
 
 export async function processChatMessage({ message, conversationId, confirmationId, confirm = false, user }) {
-  let detected = await detectIntent(message, user.role); let entities = normalizeEntities(detected.intent, detected.entities, message);
+  let detected = await detectIntent(message, user.role);
+  let entities = await normalizeEntitiesAsync(detected.intent, detected.entities, message);
   const id = conversationId || await nextPublicId(AIConversation, 'conversationId', 'CONV');
   let conversation = await AIConversation.findOne({ conversationId: id, userId: user.userId });
   if (!conversation) conversation = await AIConversation.create({ conversationId: id, userId: user.userId, role: user.role, title: message.slice(0, 80), messages: [] });
