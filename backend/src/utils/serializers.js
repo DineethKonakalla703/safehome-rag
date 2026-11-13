@@ -22,10 +22,18 @@ export async function decorateTickets(records) {
   };
   return tickets.map((ticket) => ({
     ...ticket,
+    id: ticket.ticketId,
     residentName: maps.users.get(ticket.residentId) || ticket.residentId,
     apartmentNumber: maps.apartments.get(ticket.apartmentId) || ticket.apartmentId,
     blockName: maps.blocks.get(ticket.blockId) || ticket.blockId,
     assignedTechnicianName: maps.technicians.get(ticket.assignedTechnicianId) || null,
+    timeline: (ticket.timeline || []).map((t) => ({
+      ...t,
+      text: t.message || t.text,
+      message: t.message || t.text,
+      at: t.timestamp || t.at || t.createdAt,
+      timestamp: t.timestamp || t.at || t.createdAt,
+    })),
   }));
 }
 

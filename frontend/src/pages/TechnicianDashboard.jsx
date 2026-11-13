@@ -27,6 +27,7 @@ import DataState from '../components/DataState';
 import PageHeader from '../components/PageHeader';
 import StatusBadge from '../components/StatusBadge';
 import { getCurrentUser } from '../utils/auth';
+import { formatDateTime } from '../utils/dateUtils';
 
 export default function TechnicianDashboard() {
   const user = getCurrentUser();
@@ -340,7 +341,7 @@ export default function TechnicianDashboard() {
                           </span>
                           {order.completedAt && (
                             <small className="completed-timestamp">
-                              Completed: {new Date(order.completedAt).toLocaleString()}
+                              Completed: {formatDateTime(order.completedAt)}
                             </small>
                           )}
                         </div>

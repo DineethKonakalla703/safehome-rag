@@ -18,6 +18,7 @@ import PageHeader from '../components/PageHeader';
 import ResourceManager from '../components/ResourceManager';
 import StatusBadge from '../components/StatusBadge';
 import { getCurrentUser } from '../utils/auth';
+import { formatDateTime } from '../utils/dateUtils';
 
 const req = (name, label, type = 'text') => ({ name, label, type, required: true });
 const field = (name, label, type = 'text') => ({ name, label, type });
@@ -151,12 +152,12 @@ export function WorkOrdersPage() {
               </div>
               <div>
                 <dt>Scheduled at</dt>
-                <dd>{selected.scheduledAt ? new Date(selected.scheduledAt).toLocaleString() : 'Immediate dispatch'}</dd>
+                <dd>{selected.scheduledAt ? formatDateTime(selected.scheduledAt) : 'Immediate dispatch'}</dd>
               </div>
               {selected.completedAt && (
                 <div>
                   <dt>Completed at</dt>
-                  <dd>{new Date(selected.completedAt).toLocaleString()}</dd>
+                  <dd>{formatDateTime(selected.completedAt)}</dd>
                 </div>
               )}
               <div style={{ gridColumn: '1 / -1' }}>
@@ -197,5 +198,5 @@ export function WorkOrdersPage() {
 export function TechniciansPage() { return <AsyncTable loader={getUsers} title="Technicians" subtitle="Technician directory and operational assignments.">{(users)=><section className="content-card resource-card"><div className="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Block</th><th>Status</th></tr></thead><tbody>{users.filter((u)=>u.role==='TECHNICIAN').map((u)=><tr key={u.id}><td>{u.id}</td><td>{u.name}</td><td>{u.email}</td><td>{u.blockId||'All blocks'}</td><td><StatusBadge>{u.status||'Active'}</StatusBadge></td></tr>)}</tbody></table></div></section>}</AsyncTable>; }
 const flattenReports=(reports)=>Object.entries(reports).flatMap(([report,data])=>Object.entries(data).flatMap(([metric,value])=>Array.isArray(value)?value.map((v)=>({report,metric,label:v._id??'Unspecified',value:v.count})): [{report,metric,label:metric,value}]));
 export function ReportsPage() { return <AsyncTable loader={getReports} title="Reports & Analytics" subtitle="Operational summaries generated from live scoped records.">{(reports)=>{const rows=flattenReports(reports);const exportCsv=()=>{const csv=['Report,Metric,Label,Value',...rows.map((r)=>[r.report,r.metric,r.label,r.value].map((v)=>`"${String(v).replaceAll('"','""')}"`).join(','))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='safehome-reports.csv';a.click();URL.revokeObjectURL(url);};return <section className="content-card resource-card"><div className="table-toolbar"><button className="secondary-button" onClick={exportCsv}><Download size={16}/> Export CSV</button></div><div className="table-wrap"><table><thead><tr><th>Report</th><th>Metric</th><th>Group</th><th>Value</th></tr></thead><tbody>{rows.map((r,i)=><tr key={i}><td>{r.report}</td><td>{r.metric}</td><td>{r.label}</td><td>{r.value}</td></tr>)}</tbody></table></div></section>;}}</AsyncTable>; }
-export function AuditLogsPage() { return <AsyncTable loader={getAuditLogs} title="Audit Logs" subtitle="Immutable operational history for accountability and review.">{(logs)=><section className="content-card resource-card"><div className="table-wrap"><table><thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Entity</th><th>Message</th></tr></thead><tbody>{logs.map((log)=><tr key={log._id}><td>{new Date(log.createdAt).toLocaleString()}</td><td><StatusBadge>{log.action}</StatusBadge></td><td>{log.actorId}</td><td>{log.entityType} · {log.entityId}</td><td>{log.message}</td></tr>)}</tbody></table></div></section>}</AsyncTable>; }
+export function AuditLogsPage() { return <AsyncTable loader={getAuditLogs} title="Audit Logs" subtitle="Immutable operational history for accountability and review.">{(logs)=><section className="content-card resource-card"><div className="table-wrap"><table><thead><tr><th>Timestamp</th><th>Action</th><th>Actor</th><th>Entity</th><th>Message</th></tr></thead><tbody>{logs.map((log)=><tr key={log._id}><td>{formatDateTime(log.createdAt)}</td><td><StatusBadge>{log.action}</StatusBadge></td><td>{log.actorId}</td><td>{log.entityType} · {log.entityId}</td><td>{log.message}</td></tr>)}</tbody></table></div></section>}</AsyncTable>; }
 export const SecurityDashboard = () => <VisitorsPage security/>;

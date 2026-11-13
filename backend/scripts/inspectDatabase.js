@@ -12,6 +12,20 @@ import WorkOrder from '../src/models/WorkOrder.js';
 import Resident from '../src/models/Resident.js';
 import Visitor from '../src/models/Visitor.js';
 
+const formatDateTime = (val) => {
+  if (!val) return 'N/A';
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return 'N/A';
+  return d.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+};
+
 async function inspect() {
   await connectDatabase();
   console.log('\n============================================================');
@@ -29,7 +43,7 @@ async function inspect() {
       Block: r.blockId,
       Phone: r.phone,
       Status: r.status,
-      Created: r.createdAt ? new Date(r.createdAt).toLocaleString() : 'N/A'
+      Created: formatDateTime(r.createdAt)
     })));
   }
 
@@ -44,7 +58,7 @@ async function inspect() {
       Priority: t.priority,
       Status: t.status,
       Unit: t.apartmentId,
-      Created: t.createdAt ? new Date(t.createdAt).toLocaleString() : 'N/A'
+      Created: formatDateTime(t.createdAt)
     })));
   }
 
@@ -58,7 +72,7 @@ async function inspect() {
       Tech: w.technicianId || 'Unassigned',
       Status: w.status,
       HasPhoto: Boolean(w.completionPhoto || w.evidencePhoto),
-      Updated: w.updatedAt ? new Date(w.updatedAt).toLocaleString() : 'N/A'
+      Updated: formatDateTime(w.updatedAt)
     })));
   }
 
@@ -73,7 +87,7 @@ async function inspect() {
       PassCode: v.passCode,
       Status: v.status,
       ApprovedBy: v.approvedBy || 'Pending',
-      Created: v.createdAt ? new Date(v.createdAt).toLocaleString() : 'N/A'
+      Created: formatDateTime(v.createdAt)
     })));
   }
 

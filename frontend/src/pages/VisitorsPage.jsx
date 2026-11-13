@@ -26,6 +26,7 @@ import PageHeader from '../components/PageHeader';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import { getCurrentUser } from '../utils/auth';
+import { formatDateTime } from '../utils/dateUtils';
 
 export default function VisitorsPage({ security = false }) {
   const user = getCurrentUser();
@@ -479,7 +480,7 @@ export default function VisitorsPage({ security = false }) {
                       </td>
                       <td>
                         <span className="text-muted">
-                          {v.entryTime ? new Date(v.entryTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Pending Entry'}
+                          {v.entryTime ? formatDateTime(v.entryTime) : 'Pending Entry'}
                         </span>
                       </td>
                       <td>
