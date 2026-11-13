@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SafeHome-RAG System Architecture & File 1 Deep-Dive: server.js</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 16mm 14mm 16mm 14mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    background: #ffffff;
+    line-height: 1.55;
+    font-size: 9.5pt;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Cover Page */
+  .cover-page {
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 90vh;
+    padding: 40px 20px;
+    border-left: 8px solid #0284c7;
+    padding-left: 35px;
+  }
+
+  .badge-tech {
+    display: inline-block;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+    font-size: 8.5pt;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    width: fit-content;
+    margin-bottom: 20px;
+  }
+
+  .cover-title {
+    font-size: 26pt;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    margin: 0 0 12px 0;
+  }
+
+  .cover-subtitle {
+    font-size: 13pt;
+    color: #475569;
+    font-weight: 400;
+    margin: 0 0 30px 0;
+    line-height: 1.4;
+  }
+
+  .cover-meta {
+    font-size: 9.5pt;
+    color: #64748b;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 25px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    max-width: 520px;
+  }
+
+  .cover-meta strong {
+    color: #1e293b;
+  }
+
+  /* Section Headings */
+  h1 {
+    font-size: 16pt;
+    color: #0f172a;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 6px;
+    margin-top: 24pt;
+    margin-bottom: 12pt;
+    page-break-after: avoid;
+  }
+
+  h2 {
+    font-size: 12.5pt;
+    color: #0369a1;
+    margin-top: 18pt;
+    margin-bottom: 8pt;
+    page-break-after: avoid;
+  }
+
+  h3 {
+    font-size: 10.5pt;
+    color: #334155;
+    margin-top: 12pt;
+    margin-bottom: 5pt;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 0 0 9pt 0;
+    text-align: justify;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0 14pt 0;
+    font-size: 8.5pt;
+    page-break-inside: avoid;
+  }
+
+  th, td {
+    padding: 6px 9px;
+    border: 1px solid #cbd5e1;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background-color: #0f172a;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 8.5pt;
+  }
+
+  tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+
+  /* Code Blocks */
+  pre {
+    background: #0f172a;
+    color: #f1f5f9;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 8pt;
+    line-height: 1.4;
+    overflow-x: auto;
+    margin: 8pt 0 12pt 0;
+    page-break-inside: avoid;
+    border: 1px solid #1e293b;
+  }
+
+  code {
+    font-family: "Consolas", "Courier New", monospace;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-size: 8.5pt;
+  }
+
+  pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+
+  /* Callouts & Alert Boxes */
+  .callout {
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 10pt 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+
+  .callout-info {
+    background-color: #eff6ff;
+    border-left: 4px solid #3b82f6;
+    color: #1e40af;
+  }
+
+  .callout-warning {
+    background-color: #fffbeb;
+    border-left: 4px solid #f59e0b;
+    color: #92400e;
+  }
+
+  .callout-success {
+    background-color: #f0fdf4;
+    border-left: 4px solid #22c55e;
+    color: #166534;
+  }
+
+  .callout-dark {
+    background-color: #1e293b;
+    border-left: 4px solid #38bdf8;
+    color: #f8fafc;
+  }
+
+  .interview-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #6366f1;
+    border-radius: 6px;
+    padding: 12px 15px;
+    margin-bottom: 12pt;
+    page-break-inside: avoid;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+
+  .interview-q {
+    font-weight: 700;
+    color: #1e1b4b;
+    font-size: 9.5pt;
+    margin-bottom: 6px;
+  }
+
+  .interview-a {
+    color: #334155;
+    font-size: 9pt;
+    line-height: 1.5;
+  }
+
+  .interview-followup {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 8.5pt;
+    color: #475569;
+    font-style: italic;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-primary { background: #dbeafe; color: #1e40af; }
+  .badge-success { background: #dcfce7; color: #15803d; }
+  .badge-warning { background: #fef3c7; color: #b45309; }
+
+  /* Tree Diagram */
+  .ascii-box {
+    background: #0f172a;
+    color: #38bdf8;
+    font-family: "Consolas", monospace;
+    font-size: 8pt;
+    line-height: 1.35;
+    padding: 12px;
+    border-radius: 6px;
+    page-break-inside: avoid;
+    margin: 10pt 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER PAGE -->
+<div class="cover-page">
+  <div class="badge-tech">SafeHome-RAG Technical Mastery Series &bull; Volume 1</div>
+  <h1 class="cover-title">SafeHome-RAG Architecture Blueprint<br>& File-by-File Master Guide</h1>
+  <div class="cover-subtitle">
+    Comprehensive System Inventory, Multi-Tier Architecture, 8-Phase Learning Roadmap,<br>
+    and Deep-Dive Code Walkthrough of <code>backend/src/server.js</code>
+  </div>
+
+  <div class="cover-meta">
+    <div><strong>Project:</strong> SafeHome-RAG CRM</div>
+    <div><strong>Role:</strong> System Architect & Lead Engineer</div>
+    <div><strong>Tech Stack:</strong> Node.js, Express, Neo4j, MongoDB, Claude 3.5 Sonnet</div>
+    <div><strong>Target Audience:</strong> Technical Interviews & Research Paper Defense</div>
+    <div><strong>Module Covered:</strong> File 1 of 243 (API Gateway & Express Server)</div>
+    <div><strong>Status:</strong> Production Verified & Ready</div>
+  </div>
+</div>
+
+<!-- MODULE 1: COMPREHENSIVE REPOSITORY SCAN -->
+<h1>Module 1: Comprehensive Project Repository Inventory</h1>
+<p>
+  <strong>SafeHome-RAG</strong> is an enterprise residential maintenance Customer Relationship Management (CRM) platform built to solve complex residential facility maintenance, facility SLA tracking, gate pass security pre-authorizations, and multi-tier AI diagnostic reasoning. The codebase unites traditional transactional workflows with state-of-the-art hybrid AI systems consisting of <strong>FastEmbed Vector RAG</strong>, <strong>Neo4j Knowledge Graph GraphRAG</strong>, <strong>Claude 3.5 Sonnet LLM Reasoning</strong>, and <strong>Computer Vision Verification</strong>.
+</p>
+
+<div class="callout callout-info">
+  <strong>Key Repository Metrics:</strong>
+  <ul>
+    <li><strong>Total Tracked Files:</strong> 243 files across backend, frontend, database, AI scripts, models, and configuration.</li>
+    <li><strong>Backend Express API:</strong> 28 dedicated route controllers, 23 persistent Mongoose schemas, and multi-layered security pipelines.</li>
+    <li><strong>Dual Database Engine:</strong> MongoDB Atlas (document persistence + vector index) and Neo4j Community (knowledge graph relationships).</li>
+    <li><strong>Frontend Client:</strong> React 18 Single Page Application (SPA) driven by Vite, Tailwind CSS, Lucide icons, and role-guarded routing.</li>
+  </ul>
+</div>
+
+<h2>Architectural Tier Breakdown</h2>
+<table>
+  <thead>
+    <tr>
+      <th style="width: 15%;">Architectural Tier</th>
+      <th style="width: 25%;">Primary Technologies</th>
+      <th style="width: 35%;">Key Directory Paths</th>
+      <th style="width: 25%;">Core Responsibilities</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Tier 1: Knowledge Graph (GraphRAG)</strong></td>
+      <td>Neo4j, Cypher, Python (FastEmbed, PyMongo, NetworkX)</td>
+      <td><code>backend/src/ai/graphrag/</code><br><code>backend/src/config/neo4j.js</code></td>
+      <td>Multi-hop spatial reasoning (Community &rarr; Block &rarr; Apartment &rarr; Appliance &rarr; Failure &rarr; Vendor), entity resolution.</td>
+    </tr>
+    <tr>
+      <td><strong>Tier 2: Vector Search (Dense RAG)</strong></td>
+      <td>MongoDB Atlas Vector Search, FastEmbed (BAAI/bge-small-en-v1.5)</td>
+      <td><code>backend/src/ai/rag/</code><br><code>backend/src/services/aiService.js</code></td>
+      <td>Unstructured manual retrieval, SOP document chunking, semantic similarity search with cosine distance metric.</td>
+    </tr>
+    <tr>
+      <td><strong>Tier 3: AI Diagnostic Chatbot</strong></td>
+      <td>Anthropic Claude 3.5 Sonnet, Tool Calling, System Prompt Engineering</td>
+      <td><code>backend/src/controllers/chatbotController.js</code><br><code>backend/src/controllers/aiController.js</code></td>
+      <td>Autonomous diagnostic interviews, severity rating calculation, automatic work-order generation, technician dispatch.</td>
+    </tr>
+    <tr>
+      <td><strong>Tier 4: Backend REST Gateway & DB</strong></td>
+      <td>Node.js (ES Modules), Express.js, Mongoose, JWT, Helmet</td>
+      <td><code>backend/src/server.js</code><br><code>backend/src/controllers/</code><br><code>backend/src/models/</code></td>
+      <td>28 REST route prefixes, schema validation, rate-limiting, role-based access control (RBAC), SLA background polling.</td>
+    </tr>
+    <tr>
+      <td><strong>Tier 5: Frontend SPA</strong></td>
+      <td>React 18, Vite, Tailwind CSS, Lucide Icons</td>
+      <td><code>frontend/src/pages/</code><br><code>frontend/src/components/</code></td>
+      <td>Role-tailored interfaces for Admins, Residents, Technicians, and Security Guards. Real-time gate pass QR and SLA monitoring.</td>
+    </tr>
+    <tr>
+      <td><strong>Tier 6: ML Vision Verification</strong></td>
+      <td>Python, Pillow, Torch/Torchvision</td>
+      <td><code>backend/src/ml/</code></td>
+      <td>Visual proof verification for technician maintenance completions before ticket status resolves to Completed.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h2>Directory Tree Architecture Map</h2>
+<div class="ascii-box">
+safeHome_rag/
+&#9500;&#9472;&#9472; backend/
+&#9474;   &#9500;&#9472;&#9472; src/
+&#9474;   &#9474;   &#9500;&#9472;&#9472; server.js                     # [FILE 1] Application Entry Point & Express HTTP Gateway
+&#9474;   &#9474;   &#9500;&#9472;&#9472; config/
+&#9474;   &#9474;   &#9474;   &#9500;&#9472;&#9472; db.js                     # [FILE 2] MongoDB Atlas Mongoose Connection & Health Polling
+&#9474;   &#9474;   &#9474;   &#9500;&#9472;&#9472; neo4j.js                  # [FILE 3] Neo4j Bolt Driver Connection & Session Management
+&#9474;   &#9474;   &#9474;   &#9492;&#9472;&#9472; env.js                    # [FILE 4] Environment Variable Validation & Schema Defaults
+&#9474;   &#9474;   &#9500;&#9472;&#9472; middleware/
+&#9474;   &#9474;   &#9474;   &#9500;&#9472;&#9472; auth.js                   # [FILE 5] JWT Authentication & Role-Based Access Control
+&#9474;   &#9474;   &#9474;   &#9500;&#9472;&#9472; security.js               # [FILE 6] Rate Limiting, Request ID Stamping & Input Sanitization
+&#9474;   &#9474;   &#9474;   &#9500;&#9472;&#9472; errorHandler.js           # [FILE 7] 404 Route Catchers & Global Error Interceptors
+&#9474;   &#9474;   &#9474;   &#9492;&#9472;&#9472; upload.js                 # [FILE 8] Multer Disk Storage & Multi-part File Ingestion
+&#9474;   &#9474;   &#9500;&#9472;&#9472; models/                       # 23 Mongoose Schemas (User, Ticket, WorkOrder, Bill, Resident...)
+&#9474;   &#9474;   &#9500;&#9472;&#9472; controllers/                  # 18 Express Business Logic Controllers
+&#9474;   &#9474;   &#9500;&#9472;&#9472; routes/                       # 28 Route Modules (authRoutes, ticketRoutes, coreRoutes...)
+&#9474;   &#9474;   &#9500;&#9472;&#9472; services/                     # Background Services (SLA Monitor, Email, AI Integrations)
+&#9474;   &#9474;   &#9492;&#9472;&#9472; ai/
+&#9474;   &#9474;       &#9500;&#9472;&#9472; graphrag/                 # GraphRAG Cypher Query Builders & Knowledge Ingestion
+&#9474;   &#9474;       &#9492;&#9472;&#9472; rag/                      # Dense Vector Retrieval & Semantic Manual Search
+&#9474;   &#9500;&#9472;&#9472; package.json                  # Backend Dependencies (Express, Mongoose, Helmet, Morgan, Cors)
+&#9474;   &#9492;&#9472;&#9472; uploads/                      # Uploaded Ticket Photos, Visitor Badges & Work Order Evidence
+&#9500;&#9472;&#9472; frontend/
+&#9474;   &#9500;&#9472;&#9472; src/
+&#9474;   &#9474;   &#9500;&#9472;&#9472; main.jsx                      # React DOM Entry Point & Root Mounting
+&#9474;   &#9474;   &#9500;&#9472;&#9472; App.jsx                       # Master Routing Switch & Context Wrap
+&#9474;   &#9474;   &#9500;&#9472;&#9472; pages/                        # Role Dashboards (Admin, Resident, Technician, Security)
+&#9474;   &#9474;   &#9500;&#9472;&#9472; components/                   # Reusable UI Widgets (Modals, Ticket Cards, QR Generators)
+&#9474;   &#9474;   &#9492;&#9472;&#9472; context/                      # React State Contexts (AuthContext, SocketContext)
+&#9474;   &#9500;&#9472;&#9472; package.json                  # Frontend Dependencies (React, Lucide, Tailwind CSS, Vite)
+&#9474;   &#9492;&#9472;&#9472; index.html                    # Root HTML Container
+&#9492;&#9472;&#9472; SafeHome_Codebase_Documentation/   # Published Architecture Guides & Technical Manuals
+</div>
+
+<!-- MODULE 2: SYSTEM EXECUTION ENTRY POINTS -->
+<h1>Module 2: The 5 System Execution Entry Points</h1>
+<p>
+  A common interviewer question is: <em>"Where does the application actually start execution?"</em> In a complex enterprise RAG CRM like SafeHome-RAG, there is no single startup script; there are five distinct architectural entry points depending on the execution subsystem:
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Entry Point</th>
+      <th>Primary File</th>
+      <th>Runtime Environment</th>
+      <th>How It Is Invoked</th>
+      <th>Operational Role</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>1. API Gateway</strong></td>
+      <td><code>backend/src/server.js</code></td>
+      <td>Node.js (ES Modules)</td>
+      <td><code>npm run dev</code> or <code>node src/server.js</code></td>
+      <td>Initializes Express, binds security middlewares, connects MongoDB, starts SLA monitor, and listens on port 5000.</td>
+    </tr>
+    <tr>
+      <td><strong>2. Web Client</strong></td>
+      <td><code>frontend/src/main.jsx</code></td>
+      <td>Browser / Vite Dev Server</td>
+      <td><code>npm run dev</code> (port 5173)</td>
+      <td>Mounts React Root into <code>index.html</code>, wraps the component tree with AuthContext, and evaluates routes.</td>
+    </tr>
+    <tr>
+      <td><strong>3. GraphRAG Ingest</strong></td>
+      <td><code>backend/src/ai/graphrag/build_graph.py</code></td>
+      <td>Python 3.10+</td>
+      <td><code>python build_graph.py</code></td>
+      <td>Connects to Neo4j, iterates raw maintenance logs and apartment manuals, generates entity nodes and spatial relationships.</td>
+    </tr>
+    <tr>
+      <td><strong>4. Vector RAG Ingest</strong></td>
+      <td><code>backend/src/ai/rag/ingest_manuals.js</code></td>
+      <td>Node.js / Python FastEmbed</td>
+      <td><code>node src/ai/rag/ingest_manuals.js</code></td>
+      <td>Splits equipment manuals into 500-token chunks, generates 384-dimensional embeddings, and stores them in MongoDB Atlas.</td>
+    </tr>
+    <tr>
+      <td><strong>5. Vision Diagnostic</strong></td>
+      <td><code>backend/src/ml/inspect_models.py</code></td>
+      <td>Python / PyTorch</td>
+      <td>Triggered by technician upload API</td>
+      <td>Validates technician repair evidence photographs to verify that maintenance was genuinely performed before closing work orders.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<!-- MODULE 3: 8-PHASE COMPLETE LEARNING ORDER ROADMAP -->
+<h1>Module 3: Complete 8-Phase Learning Order Roadmap</h1>
+<p>
+  To master the 243 files in this repository without cognitive overload, we follow a strict dependency-driven learning path. Each phase builds upon the constructs established in preceding phases.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 12%;">Phase</th>
+      <th style="width: 25%;">Phase Name</th>
+      <th style="width: 38%;">Included Files & Scope</th>
+      <th style="width: 25%;">Learning Goal</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr style="background-color: #ecfeff; border-left: 4px solid #0891b2;">
+      <td><strong>Phase 1 [CURRENT]</strong></td>
+      <td><strong>Core Backend Infrastructure & Entry</strong></td>
+      <td>
+        &bull; <code>backend/src/server.js</code> (File 1)<br>
+        &bull; <code>backend/src/config/db.js</code> (File 2)<br>
+        &bull; <code>backend/src/config/neo4j.js</code> (File 3)<br>
+        &bull; <code>backend/src/config/env.js</code> (File 4)
+      </td>
+      <td>Master server bootstrapping, database pooling, bolt drivers, and environment schemas.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 2</strong></td>
+      <td><strong>Security, Auth & Global Middlewares</strong></td>
+      <td>
+        &bull; <code>backend/src/middleware/auth.js</code><br>
+        &bull; <code>backend/src/middleware/security.js</code><br>
+        &bull; <code>backend/src/middleware/errorHandler.js</code><br>
+        &bull; <code>backend/src/middleware/upload.js</code>
+      </td>
+      <td>Understand JWT verification, RBAC role gates, rate limiters, XSS sanitation, and Multer file uploads.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 3</strong></td>
+      <td><strong>Core Data Models & Schemas</strong></td>
+      <td>
+        &bull; <code>User.js</code>, <code>Ticket.js</code>, <code>WorkOrder.js</code><br>
+        &bull; <code>Bill.js</code>, <code>Resident.js</code>, <code>Visitor.js</code><br>
+        &bull; <code>Community.js</code>, <code>Block.js</code>, <code>Apartment.js</code>
+      </td>
+      <td>Understand MongoDB document schemas, relational references, indexing strategies, and lifecycle hooks.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 4</strong></td>
+      <td><strong>Business Controllers & REST Routing</strong></td>
+      <td>
+        &bull; <code>authController.js</code>, <code>ticketController.js</code><br>
+        &bull; <code>workOrderController.js</code>, <code>visitorController.js</code><br>
+        &bull; <code>billController.js</code>, <code>dashboardController.js</code>
+      </td>
+      <td>Understand request handling, transaction management, automated ticket assignment, and analytics aggregation.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 5</strong></td>
+      <td><strong>Dense Vector RAG Pipeline</strong></td>
+      <td>
+        &bull; <code>aiService.js</code>, <code>rag/ingest_manuals.js</code><br>
+        &bull; <code>rag/vector_search.py</code>, <code>rag/retriever.js</code>
+      </td>
+      <td>Understand text chunking, embedding generation (FastEmbed), vector search indexes, and cosine ranking.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 6</strong></td>
+      <td><strong>Knowledge Graph GraphRAG</strong></td>
+      <td>
+        &bull; <code>graphrag/build_graph.py</code>, <code>graphrag/query_graph.py</code><br>
+        &bull; <code>graphrag/cypher_builder.js</code>, <code>graphrag/prompts.js</code>
+      </td>
+      <td>Understand multi-hop Cypher queries, graph node relationships, hybrid RAG fusion, and topological diagnostics.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 7</strong></td>
+      <td><strong>AI Chatbot & Claude Engine</strong></td>
+      <td>
+        &bull; <code>chatbotController.js</code>, <code>aiController.js</code><br>
+        &bull; <code>chatbotRoutes.js</code>, <code>services/claudeService.js</code>
+      </td>
+      <td>Understand Anthropic Claude 3.5 Sonnet integration, tool calling schemas, conversation history, and triage logic.</td>
+    </tr>
+    <tr>
+      <td><strong>Phase 8</strong></td>
+      <td><strong>Frontend UI & State Management</strong></td>
+      <td>
+        &bull; <code>main.jsx</code>, <code>App.jsx</code>, <code>AuthContext.jsx</code><br>
+        &bull; Dashboards (Admin, Resident, Technician, Security)<br>
+        &bull; Modal components, QR code scanners, Form validators
+      </td>
+      <td>Understand React component lifecycle, hook patterns, responsive Tailwind designs, and JWT storage.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout callout-success">
+  <strong>Current Learning Progress:</strong><br>
+  We are currently mastering <strong>Phase 1: File 1 (<code>backend/src/server.js</code>)</strong>. Once you finish reviewing this file and answering the learning questions, reply with <strong>"NEXT"</strong> to advance to <strong>File 2: <code>backend/src/config/db.js</code></strong>.
+</div>
+
+<div class="page-break"></div>
+
+<!-- MODULE 4: FILE 1 DEEP-DIVE -->
+<h1>Module 4: File 1 Deep-Dive &mdash; <code>backend/src/server.js</code></h1>
+
+<h2>Part A: File Overview & Architectural Responsibility</h2>
+<p>
+  <code>backend/src/server.js</code> is the master entry point and HTTP orchestration hub for the SafeHome-RAG backend. It configures the Express application, applies global security hardening, establishes cross-origin resource policies, mounts 28 distinct REST API route modules, binds error handling catchers, initializes background SLA monitors, and establishes pre-flight database verification before opening the server port.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Attribute</th>
+      <th>Specification</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>File Name</strong></td>
+      <td><code>server.js</code></td>
+    </tr>
+    <tr>
+      <td><strong>Full File Path</strong></td>
+      <td><code>backend/src/server.js</code></td>
+    </tr>
+    <tr>
+      <td><strong>File Size & Lines</strong></td>
+      <td>104 lines of production code</td>
+    </tr>
+    <tr>
+      <td><strong>Module Standard</strong></td>
+      <td>ECMAScript Modules (ESM) &mdash; uses native <code>import</code> / <code>export</code></td>
+    </tr>
+    <tr>
+      <td><strong>Architectural Role</strong></td>
+      <td>API Gateway, Middleware Pipeline Orchestrator & Application Bootstrapper</td>
+    </tr>
+    <tr>
+      <td><strong>Why It Is Separated</strong></td>
+      <td>Separates HTTP infrastructure and routing coordination from business controllers and database models. Follows the Single Responsibility Principle (SRP).</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Part B: Core Technologies & Architectural Concepts</h2>
+<ul>
+  <li>
+    <strong>Node.js Native ESM:</strong> Unlike legacy CommonJS (<code>require</code>), this project uses modern ES Modules (<code>import ... from '...'</code>), providing asynchronous module loading, tree-shaking support, and native compliance with ECMAScript standards.
+  </li>
+  <li>
+    <strong>Express.js Pipeline:</strong> Built on the Middleware Pattern where every HTTP request passes sequentially through an onion-like pipeline: Request ID &rarr; Helmet &rarr; CORS &rarr; JSON Body Parser &rarr; Input Sanitizer &rarr; Rate Limiter &rarr; Route Controller &rarr; Error Catcher.
+  </li>
+  <li>
+    <strong>Security Hardening (OWASP Compliant):</strong>
+    <ul>
+      <li><code>app.disable('x-powered-by')</code>: Masks the underlying technology stack from automated vulnerability scanners.</li>
+      <li><code>helmet(...)</code>: Injects 11 HTTP security headers (CSP, HSTS, X-Content-Type-Options) with cross-origin resource policy enabled for static assets.</li>
+      <li><code>sanitizeInput</code>: Recursively strips dangerous script tags and SQL/NoSQL injection tokens before controllers receive the body.</li>
+      <li><code>apiLimiter</code>: Defends against brute-force attacks and denial-of-service (DoS) by enforcing IP-based request quotas.</li>
+    </ul>
+  </li>
+  <li>
+    <strong>Traceability with Unique Request UUIDs:</strong> Each incoming request is stamped with a cryptographically unique identifier (<code>crypto.randomUUID()</code>) via <code>requestId</code> middleware. This ID is passed to logs and HTTP response headers (<code>X-Request-Id</code>), enabling end-to-end debugging in microservice environments.
+  </li>
+  <li>
+    <strong>Fail-Fast Startup Pattern:</strong> The server executes an asynchronous <code>start()</code> routine that validates essential environment secrets (e.g., <code>JWT_SECRET</code>) and verifies MongoDB connectivity <em>before</em> binding to port 5000. If the database is unreachable, the process terminates immediately with exit code 1.
+  </li>
+</ul>
+
+<div class="page-break"></div>
+
+<h2>Part C: Complete Line-by-Line Code Breakdown</h2>
+
+<h3>Lines 1&ndash;8: Standard & Custom Module Imports</h3>
+<pre><code>1: import cors from 'cors';
+2: import dotenv from 'dotenv';
+3: import express from 'express';
+4: import morgan from 'morgan';
+5: import helmet from 'helmet';
+6: import path from 'node:path';
+7: import { fileURLToPath } from 'node:url';
+8: import { connectDatabase, databaseStatus } from './config/db.js';</code></pre>
+<p>
+  <strong>Explanation:</strong> These lines import essential third-party utilities and internal configurations. <code>dotenv</code> loads environment variables from <code>.env</code>. <code>node:path</code> and <code>node:url</code> provide cross-platform file path resolution. Line 8 imports the database connection function and health status reporter from <code>./config/db.js</code>.
+</p>
+
+<h3>Lines 9&ndash;28: Route Modules, Middlewares & Background Services</h3>
+<pre><code>9:  import billRoutes from './routes/billRoutes.js';
+10: import dashboardRoutes from './routes/dashboardRoutes.js';
+11: import referenceRoutes from './routes/referenceRoutes.js';
+12: import ticketRoutes from './routes/ticketRoutes.js';
+13: import userRoutes from './routes/userRoutes.js';
+14: import authRoutes from './routes/authRoutes.js';
+15: import workOrderRoutes from './routes/workOrderRoutes.js';
+16: import reportRoutes from './routes/reportRoutes.js';
+17: import auditRoutes from './routes/auditRoutes.js';
+18: import aiRoutes from './routes/aiRoutes.js';
+19: import knowledgeRoutes from './routes/knowledgeRoutes.js';
+20: import chatbotRoutes from './routes/chatbotRoutes.js';
+21: import importRoutes from './routes/importRoutes.js';
+22: import incidentRoutes from './routes/incidentRoutes.js';
+23: import notificationRoutes from './routes/notificationRoutes.js';
+24: import { amenityRoutes, apartmentRoutes, blockRoutes, bookingRoutes, communityRoutes, documentRoutes, inventoryRoutes, noticeRoutes, parkingRoutes, residentRoutes, vehicleRoutes, vendorRoutes, visitorRoutes } from './routes/coreRoutes.js';
+25: import { errorHandler, notFound } from './middleware/errorHandler.js';
+26: import { apiLimiter, requestId, sanitizeInput } from './middleware/security.js';
+27: import { startSlaMonitor } from './services/slaMonitorService.js';</code></pre>
+<p>
+  <strong>Explanation:</strong> Imports 28 specialized Express routers. Notice Line 24 imports 13 core residential domain routes grouped into <code>coreRoutes.js</code>. Lines 25&ndash;26 bring in security filters, sanitizers, and error handlers. Line 27 imports the automated SLA background monitoring service.
+</p>
+
+<h3>Lines 29&ndash;33: Initialization & Path Resolution</h3>
+<pre><code>29: dotenv.config();
+30: const app = express();
+31: const port = Number(process.env.PORT || 5000);
+32: const rootDir = path.dirname(fileURLToPath(import.meta.url));</code></pre>
+<p>
+  <strong>Explanation:</strong> Line 29 hydrates <code>process.env</code>. Line 30 initializes the Express application instance. Line 31 casts the port to a valid Number with a fallback to 5000. Line 32 uses <code>import.meta.url</code> to resolve the current directory path (required in ES Modules because <code>__dirname</code> does not exist natively).
+</p>
+
+<h3>Lines 34&ndash;45: Global Middleware Pipeline</h3>
+<pre><code>34: app.disable('x-powered-by');
+35: app.set('trust proxy', 1);
+36: app.use(requestId);
+37: app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+38: const allowedOrigins = String(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((value) => value.trim());
+39: app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin is not allowed by CORS.')); }, credentials: true }));
+40: app.use(express.json({ limit: '1mb' }));
+41: app.use(sanitizeInput);
+42: app.use('/api', apiLimiter);
+43: app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+44: app.use('/uploads', express.static(path.resolve(rootDir, '../uploads'), { dotfiles: 'deny', index: false, maxAge: '1d' }));</code></pre>
+<p>
+  <strong>Explanation:</strong>
+  <ul>
+    <li>Line 34 strips the <code>X-Powered-By: Express</code> header to prevent information disclosure.</li>
+    <li>Line 35 configures Express behind reverse proxies (Nginx/Cloudflare) so client IPs are read accurately from <code>X-Forwarded-For</code>.</li>
+    <li>Line 36 stamps every incoming request with a unique tracking ID.</li>
+    <li>Line 37 secures HTTP headers using Helmet with cross-origin image sharing allowed.</li>
+    <li>Lines 38&ndash;39 parse allowed frontend origins dynamically and enforce strict CORS validation with cookie/credential support.</li>
+    <li>Line 40 limits inbound JSON payloads to 1MB, preventing memory exhaustion attacks.</li>
+    <li>Line 41 applies recursive sanitization across body keys.</li>
+    <li>Line 42 throttles incoming requests under the <code>/api</code> prefix.</li>
+    <li>Line 43 logs HTTP requests formatted as <code>combined</code> (production) or <code>dev</code> (development).</li>
+    <li>Line 44 exposes the uploads directory safely (denies hidden dotfiles, disables directory listing, caches for 1 day).</li>
+  </ul>
+</p>
+
+<div class="page-break"></div>
+
+<h3>Lines 46&ndash;60: Health, Readiness & Root Inspection Endpoints</h3>
+<pre><code>46: app.get('/', (req, res) => {
+47:   res.json({
+48:     service: 'SafeHome-RAG Backend API',
+49:     status: 'running',
+50:     version: '2.0.0',
+51:     frontendUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+52:     message: 'Backend API is running. To access the web interface and dashboard, open the frontend at http://localhost:5173',
+53:     endpoints: {
+54:       health: '/api/health',
+55:       readiness: '/api/readiness',
+56:     },
+57:   });
+58: });
+59: app.get('/api/health', (req, res) => res.json({ success: true, data: { status: 'ok', service: 'SafeHome-RAG API', mongodb: databaseStatus(), timestamp: new Date().toISOString() } }));
+60: app.get('/api/readiness', (req, res) => { const ready = databaseStatus() === 'connected'; res.status(ready ? 200 : 503).json({ success: ready, data: { status: ready ? 'ready' : 'not-ready', mongodb: databaseStatus() } }); });</code></pre>
+<p>
+  <strong>Explanation:</strong>
+  <ul>
+    <li>Lines 46&ndash;58: Informative API landing route providing service metadata, system version, and dashboard URL.</li>
+    <li>Line 59: <code>/api/health</code> (Liveness Probe): Always returns 200 if the Node.js process is responsive. Used by Kubernetes/Docker to verify container health.</li>
+    <li>Line 60: <code>/api/readiness</code> (Readiness Probe): Returns 200 only if MongoDB state is <code>connected</code>; otherwise returns 503 Service Unavailable. Prevents load balancers from routing traffic to unready pods.</li>
+  </ul>
+</p>
+
+<h3>Lines 61&ndash;88: The 28 Mounted REST Route Prefixes</h3>
+<pre><code>61: app.use('/api/auth', authRoutes);
+62: app.use('/api/users', userRoutes);
+63: app.use('/api/reference', referenceRoutes);
+64: app.use('/api/tickets', ticketRoutes);
+65: app.use('/api/bills', billRoutes);
+66: app.use('/api/dashboard', dashboardRoutes);
+67: app.use('/api/communities', communityRoutes);
+68: app.use('/api/blocks', blockRoutes);
+69: app.use('/api/apartments', apartmentRoutes);
+70: app.use('/api/residents', residentRoutes);
+71: app.use('/api/work-orders', workOrderRoutes);
+72: app.use('/api/visitors', visitorRoutes);
+73: app.use('/api/vehicles', vehicleRoutes);
+74: app.use('/api/parking-slots', parkingRoutes);
+75: app.use('/api/amenities', amenityRoutes);
+76: app.use('/api/amenity-bookings', bookingRoutes);
+77: app.use('/api/notices', noticeRoutes);
+78: app.use('/api/documents', documentRoutes);
+79: app.use('/api/inventory', inventoryRoutes);
+80: app.use('/api/reports', reportRoutes);
+81: app.use('/api/audit-logs', auditRoutes);
+82: app.use('/api/ai', aiRoutes);
+83: app.use('/api/knowledge', knowledgeRoutes);
+84: app.use('/api/chatbot', chatbotRoutes);
+85: app.use('/api/import', importRoutes);
+86: app.use('/api/incidents', incidentRoutes);
+87: app.use('/api/notifications', notificationRoutes);
+88: app.use('/api/vendors', vendorRoutes);</code></pre>
+<p>
+  <strong>Explanation:</strong> Dispatches all inbound HTTP requests matching specific path prefixes to their dedicated sub-routers. Notice the logical separation between core residential entities (lines 67&ndash;81) and AI/RAG capabilities (lines 82&ndash;84).
+</p>
+
+<h3>Lines 89&ndash;90: Error Catchers & Fallback Middlewares</h3>
+<pre><code>89: app.use(notFound);
+90: app.use(errorHandler);</code></pre>
+<p>
+  <strong>Explanation:</strong> Placed at the very end of the routing stack. If an incoming request does not match any registered endpoint, <code>notFound</code> generates a 404 response. If any preceding route controller throws an unhandled error, <code>errorHandler</code> catches it and sends a clean JSON error response without crashing the Node.js process.
+</p>
+
+<h3>Lines 92&ndash;104: Asynchronous Bootstrap & Pre-flight Database Verification</h3>
+<pre><code>92:  async function start() {
+93:    try {
+94:      if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'replace_with_a_long_random_secret') throw new Error('JWT_SECRET must be configured with a secure random value.');
+95:      await connectDatabase();
+96:      startSlaMonitor();
+97:      app.listen(port, () => console.log(`SafeHome-RAG API listening on http://localhost:${port}`));
+98:    } catch (error) {
+99:      console.error(`Backend startup failed: ${error.message}`);
+100:     process.exit(1);
+101:   }
+102: }
+103: 
+104: start();</code></pre>
+<p>
+  <strong>Explanation:</strong>
+  <ul>
+    <li>Line 94: Security sanity check. Refuses to start if the JWT signature key is missing or set to the default placeholder.</li>
+    <li>Line 95: Connects to MongoDB Atlas and pauses until connection confirmation is received.</li>
+    <li>Line 96: Starts the background SLA monitoring timer to flag overdue tickets.</li>
+    <li>Line 97: Binds the HTTP listener to the configured port.</li>
+    <li>Lines 98&ndash;101: Catches any startup failure, logs the message, and terminates the process with error code 1.</li>
+  </ul>
+</p>
+
+<div class="page-break"></div>
+
+<!-- PART D: FILE DEPENDENCIES -->
+<h2>Part D: File Dependencies & Route Dispatch Topology</h2>
+<p>
+  Understanding the topology of <code>server.js</code> is critical for architectural defense. The diagram below illustrates how external HTTP requests enter through <code>server.js</code>, pass through security barriers, and fan out to the controller tier:
+</p>
+
+<div class="ascii-box">
+Incoming Client Request (HTTP / HTTPS)
+                    |
+                    v
+    +-------------------------------+
+    |       backend/src/server.js   |  <--- Entry Gateway
+    +-------------------------------+
+                    |
+      [1] requestId (Stamps UUID)
+      [2] Helmet (11 Security Headers)
+      [3] CORS (Dynamic Origin Filter)
+      [4] express.json({ limit: '1mb' })
+      [5] sanitizeInput (XSS/NoSQL Scrubbing)
+      [6] apiLimiter (Rate Limiter)
+      [7] morgan (HTTP Access Logger)
+                    |
+                    v
+    +-------------------------------+
+    |  Express 28-Route Dispatcher  |
+    +-------------------------------+
+         /            |            \
+        /             |             \
+       v              v              v
+[Auth & Users]   [Operations]     [AI & RAG Hub]
+/api/auth        /api/tickets     /api/ai
+/api/users       /api/work-orders /api/knowledge
+                 /api/visitors    /api/chatbot
+                 /api/bills
+                      |
+                      v
+    +--------------------------------+
+    | 404 notFound & errorHandler   |  <--- Fallback Safety Net
+    +--------------------------------+
+</div>
+
+<h2>Part E: Real-World Execution Trace</h2>
+<p>
+  <strong>Scenario:</strong> A resident submits an urgent ticket for a broken elevator: <code>POST /api/tickets</code> with JSON payload <code>{ "title": "Elevator stuck on 4th floor", "priority": "Urgent" }</code>.
+</p>
+<ol>
+  <li><strong>TCP Connection & Port Binding:</strong> The client sends the HTTP request to port 5000. Node.js accepts the connection and hands it to Express.</li>
+  <li><strong>Request ID Stamping:</strong> <code>requestId</code> middleware generates a UUID (e.g., <code>9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d</code>), assigns it to <code>req.id</code>, and sets header <code>X-Request-Id</code>.</li>
+  <li><strong>Security Verification:</strong> <code>helmet</code> sets security headers; <code>cors</code> verifies the request origin against <code>CLIENT_URL</code>.</li>
+  <li><strong>Payload Parsing & Size Check:</strong> <code>express.json()</code> parses the 450-byte JSON body. Since it is well under the 1MB limit, it succeeds.</li>
+  <li><strong>Input Sanitization:</strong> <code>sanitizeInput</code> checks strings for malicious tags (e.g. <code>&lt;script&gt;</code>) and scrubs them.</li>
+  <li><strong>Rate Limit Check:</strong> <code>apiLimiter</code> checks Redis/memory counter for the client's IP. Request is allowed.</li>
+  <li><strong>Route Dispatching:</strong> Express matches <code>/api/tickets</code> and hands execution to <code>ticketRoutes.js</code>, which invokes <code>ticketController.createTicket</code>.</li>
+  <li><strong>Logging:</strong> <code>morgan</code> writes the request line and status code (<code>POST /api/tickets 201 32ms</code>) to stdout.</li>
+</ol>
+
+<div class="page-break"></div>
+
+<!-- PART F: TECHNICAL INTERVIEW MASTERY -->
+<h2>Part F: Technical Interview Mastery & Defense (5 Key Interview Q&As)</h2>
+
+<div class="interview-card">
+  <div class="interview-q">Q1: Why did you separate <code>server.js</code> from the route handlers, database schemas, and business controllers?</div>
+  <div class="interview-a">
+    <strong>Answer:</strong> This design adheres to the <em>Single Responsibility Principle (SRP)</em> and separation of concerns. <code>server.js</code> acts strictly as the HTTP Gateway and pipeline orchestrator. If we mingled business logic or database queries inside <code>server.js</code>, the file would become a monolithic bottleneck, impossible to unit test and maintain. By isolating routes into <code>routes/</code>, business logic into <code>controllers/</code>, and schemas into <code>models/</code>, each layer can be developed, tested, and scaled independently.
+  </div>
+  <div class="interview-followup">Follow-up: "How would you unit test your routes without starting the HTTP server?" &rarr; Answer: Export the <code>app</code> instance separately from <code>app.listen()</code> and use <code>supertest(app)</code> to test endpoints in-memory without binding TCP ports.</div>
+</div>
+
+<div class="interview-card">
+  <div class="interview-q">Q2: Why did you call <code>app.disable('x-powered-by')</code> and add <code>helmet</code>? What specific vulnerabilities does this prevent?</div>
+  <div class="interview-a">
+    <strong>Answer:</strong> By default, Express broadcasts <code>X-Powered-By: Express</code> in HTTP response headers. Attackers use this to identify known vulnerabilities in specific Express versions. Disabling this eliminates fingerprinting. Furthermore, <code>helmet</code> injects critical security headers such as <code>Content-Security-Policy</code>, <code>Strict-Transport-Security</code> (HSTS), <code>X-Frame-Options</code> (preventing clickjacking), and <code>X-Content-Type-Options: nosniff</code> (preventing MIME-confusion attacks).
+  </div>
+</div>
+
+<div class="interview-card">
+  <div class="interview-q">Q3: What is the architectural difference between your <code>/api/health</code> and <code>/api/readiness</code> endpoints?</div>
+  <div class="interview-a">
+    <strong>Answer:</strong> They serve distinct roles in enterprise container orchestration (like Kubernetes or Docker Swarm). <code>/api/health</code> is a <em>Liveness Probe</em>: it checks whether the Node.js event loop is alive and responding. <code>/api/readiness</code> is a <em>Readiness Probe</em>: it checks whether the service's downstream dependencies (specifically MongoDB) are connected and ready to accept transactions. If MongoDB disconnects, <code>/api/readiness</code> returns <code>503 Service Unavailable</code>, causing load balancers to temporarily pause routing traffic to this instance while keeping the container alive.
+  </div>
+</div>
+
+<div class="interview-card">
+  <div class="interview-q">Q4: Why does the <code>start()</code> function await <code>connectDatabase()</code> before calling <code>app.listen()</code>?</div>
+  <div class="interview-a">
+    <strong>Answer:</strong> This implements the <em>Fail-Fast</em> and <em>Pre-flight Verification</em> pattern. If the server opens its listening port before confirming database connectivity, incoming client requests will fail with 500 errors or timeout while waiting for Mongoose connection buffers. Awaiting database connection guarantees that the backend never accepts public traffic until its persistent storage layer is 100% operational.
+  </div>
+</div>
+
+<div class="interview-card">
+  <div class="interview-q">Q5: Why did you configure <code>express.json({ limit: '1mb' })</code> instead of leaving the default?</div>
+  <div class="interview-a">
+    <strong>Answer:</strong> Unbounded JSON parsing is a major attack vector for Denial-of-Service (DoS) and memory exhaustion. If a malicious user sends a 100MB nested JSON payload, the Node.js V8 engine will spend seconds parsing the string, blocking the single-threaded event loop and starving all other users. Imposing a strict 1MB limit safeguards memory while providing plenty of headroom for normal CRM text payloads. Large media (photos, work order evidence) is handled through streaming multipart/form-data via Multer.
+  </div>
+</div>
+
+<h2>Part G: Learning Check & Hands-on Engineering Challenge</h2>
+<div class="callout callout-dark">
+  <strong>Concept Verification Questions:</strong>
+  <ol>
+    <li>What happens if a client makes a request from an origin not specified in <code>process.env.CLIENT_URL</code>? Which line in <code>server.js</code> enforces this?</li>
+    <li>Why must <code>app.use(notFound)</code> and <code>app.use(errorHandler)</code> be registered <em>after</em> all route declarations (lines 89&ndash;90)?</li>
+    <li>What is the function of <code>startSlaMonitor()</code> on line 96, and why is it initialized inside <code>start()</code> rather than at file load time?</li>
+  </ol>
+</div>
+
+<div class="callout callout-warning">
+  <strong>Hands-On Practical Exercise:</strong><br>
+  Implement a <strong>Graceful Shutdown Handler</strong> for <code>server.js</code> to handle <code>SIGTERM</code> and <code>SIGINT</code> signals. When the process receives a termination signal (e.g. from Kubernetes or Ctrl+C), it should:
+  <ol>
+    <li>Stop accepting new HTTP connections via <code>server.close()</code>.</li>
+    <li>Await active database queries and cleanly disconnect Mongoose via <code>mongoose.connection.close()</code>.</li>
+    <li>Exit the process with code 0.</li>
+  </ol>
+</div>
+
+</body>
+</html>

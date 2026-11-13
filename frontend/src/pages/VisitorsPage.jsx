@@ -53,6 +53,33 @@ export default function VisitorsPage({ security = false }) {
     residentId: user.id || 'U003',
     vehicleNumber: '',
   });
+  const [phoneError, setPhoneError] = useState('');
+
+  const validateIndianPhone = (phoneStr) => {
+    const digits = String(phoneStr || '').replace(/\D/g, '');
+    if (!digits) return { valid: false, error: 'Mobile number is required.' };
+    if (!['6', '7', '8', '9'].includes(digits[0])) {
+      return { valid: false, error: 'Indian mobile numbers must start with 6, 7, 8, or 9.' };
+    }
+    if (digits.length !== 10) {
+      return { valid: false, error: `Enter complete 10-digit number (${digits.length}/10 digits entered).` };
+    }
+    return { valid: true, error: '', clean: digits };
+  };
+
+  const handlePhoneChange = (e) => {
+    let val = e.target.value.replace(/\D/g, '');
+    if (val.length === 12 && val.startsWith('91')) val = val.slice(2);
+    if (val.length === 11 && val.startsWith('0')) val = val.slice(1);
+    val = val.slice(0, 10);
+    setNewVisitor((prev) => ({ ...prev, phone: val }));
+    if (val.length > 0) {
+      const check = validateIndianPhone(val);
+      setPhoneError(check.error);
+    } else {
+      setPhoneError('');
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -130,12 +157,27 @@ export default function VisitorsPage({ security = false }) {
 
   const handleCreatePass = async (e) => {
     e.preventDefault();
+    const phoneCheck = validateIndianPhone(newVisitor.phone);
+    if (!phoneCheck.valid) {
+      setPhoneError(phoneCheck.error);
+      return;
+    }
     try {
-      const created = await visitorApi.create(newVisitor);
+      const created = await visitorApi.create({ ...newVisitor, phone: phoneCheck.clean });
       setShowCreateModal(false);
       setFeedbackMsg(`Digital Gate Pass generated: ${created.passCode || created.visitorId}`);
       setTimeout(() => setFeedbackMsg(''), 4500);
       setPassModalVisitor(created);
+      setNewVisitor({
+        name: '',
+        phone: '',
+        purpose: 'Personal Visit',
+        apartmentId: user.apartmentId || 'A-102',
+        blockId: user.blockId || 'B001',
+        residentId: user.id || 'U003',
+        vehicleNumber: '',
+      });
+      setPhoneError('');
       await load();
     } catch (err) {
       alert(`Failed to create gate pass: ${err.message}`);
@@ -147,6 +189,12 @@ export default function VisitorsPage({ security = false }) {
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2500);
   };
+
+  const isSecurity = user?.role === 'SECURITY' || security;
+  const isResident = user?.role === 'RESIDENT';
+  const isAdmin = ['MAIN_ADMIN', 'BLOCK_SUB_ADMIN'].includes(user?.role);
+  const canApprove = isResident || isAdmin;
+  const canCheckIn = isSecurity || isAdmin;
 
   if (loading && !visitors.length) return <LoadingState label="Loading visitor records…" />;
   if (error && !visitors.length) return <ErrorState error={error} onRetry={load} />;
@@ -270,7 +318,7 @@ export default function VisitorsPage({ security = false }) {
             </div>
 
             <div className="verified-actions">
-              {verifyResult.status !== 'Inside' && (
+              {canCheckIn && verifyResult.status === 'Approved' && (
                 <button
                   type="button"
                   className="primary-button check-in-btn"
@@ -280,7 +328,7 @@ export default function VisitorsPage({ security = false }) {
                   <DoorOpen size={16} /> Confirm & Mark Inside
                 </button>
               )}
-              {verifyResult.status === 'Inside' && (
+              {canCheckIn && verifyResult.status === 'Inside' && (
                 <button
                   type="button"
                   className="secondary-button check-out-btn"
@@ -288,6 +336,16 @@ export default function VisitorsPage({ security = false }) {
                   onClick={() => handleCheckOut(verifyResult.visitorId)}
                 >
                   <LogOut size={16} /> Record Gate Exit
+                </button>
+              )}
+              {canApprove && verifyResult.status === 'Pending' && (
+                <button
+                  type="button"
+                  className="primary-button approve-btn"
+                  disabled={busyId === verifyResult.visitorId}
+                  onClick={() => handleApprove(verifyResult.visitorId)}
+                >
+                  Approve Pass
                 </button>
               )}
               <button
@@ -438,7 +496,8 @@ export default function VisitorsPage({ security = false }) {
                             <QrCode size={13} /> Pass
                           </button>
 
-                          {v.status === 'Pending' && (
+                          {/* Approve: ONLY for Resident and Admin module */}
+                          {canApprove && v.status === 'Pending' && (
                             <button
                               type="button"
                               className="table-action approve-btn"
@@ -449,7 +508,8 @@ export default function VisitorsPage({ security = false }) {
                             </button>
                           )}
 
-                          {v.status !== 'Inside' && v.status !== 'Exited' && (
+                          {/* Check In: for Security Desk and Admins once visitor is Approved */}
+                          {canCheckIn && v.status === 'Approved' && (
                             <button
                               type="button"
                               className="table-action check-in-btn"
@@ -460,7 +520,8 @@ export default function VisitorsPage({ security = false }) {
                             </button>
                           )}
 
-                          {isInside && (
+                          {/* Check Out: for Security Desk and Admins when visitor is Inside */}
+                          {canCheckIn && isInside && (
                             <button
                               type="button"
                               className="table-action check-out-btn"
@@ -595,14 +656,40 @@ export default function VisitorsPage({ security = false }) {
               </label>
 
               <label className="form-label">
-                Visitor Phone Number
-                <input
-                  type="tel"
-                  required
-                  placeholder="e.g. 9876543210"
-                  value={newVisitor.phone}
-                  onChange={(e) => setNewVisitor({ ...newVisitor, phone: e.target.value })}
-                />
+                <div className="phone-label-row">
+                  <span>Visitor Phone Number (10 Digits)</span>
+                  <span className={`digit-counter ${newVisitor.phone.length === 10 && !phoneError ? 'complete' : ''}`}>
+                    {newVisitor.phone.length}/10 digits
+                  </span>
+                </div>
+                <div className={`indian-phone-input-wrap ${phoneError ? 'has-error' : newVisitor.phone.length === 10 ? 'is-valid' : ''}`}>
+                  <div className="country-code-addon" title="India (+91)">
+                    <span className="flag">🇮🇳</span>
+                    <span>+91</span>
+                  </div>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    placeholder="9876543210"
+                    value={newVisitor.phone}
+                    onChange={handlePhoneChange}
+                    className="indian-phone-input"
+                  />
+                  {newVisitor.phone.length === 10 && !phoneError && (
+                    <CheckCircle2 size={16} className="phone-valid-icon" />
+                  )}
+                </div>
+                {phoneError && (
+                  <span className="phone-inline-error">
+                    <AlertCircle size={13} /> {phoneError}
+                  </span>
+                )}
+                {!phoneError && newVisitor.phone.length === 0 && (
+                  <small className="phone-helper-text">
+                    Indian mobile numbers must be 10 digits starting with 6, 7, 8, or 9.
+                  </small>
+                )}
               </label>
 
               <label className="form-label">

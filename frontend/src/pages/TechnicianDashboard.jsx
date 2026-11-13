@@ -1,13 +1,16 @@
 import {
+  AlertCircle,
   AlertTriangle,
   Camera,
   CheckCircle2,
   Clock,
   ExternalLink,
   Eye,
+  Lock,
   MapPin,
   RefreshCw,
   Search,
+  ShieldCheck,
   UploadCloud,
   Wrench,
   X,
@@ -86,11 +89,26 @@ export default function TechnicianDashboard() {
   const handleUpdateStatusAndUpload = async (order, targetStatus) => {
     setBusyOrderId(order.workOrderId);
     try {
-      const note =
+      const note = (
         notesState[order.workOrderId] !== undefined
           ? notesState[order.workOrderId]
-          : order.completionNote || '';
+          : order.completionNote || ''
+      ).trim();
       const file = filesState[order.workOrderId];
+
+      if (targetStatus === 'Completed') {
+        const hasImage = Boolean(file || order.completionImage?.fileUrl);
+        if (!hasImage) {
+          alert('Work completion photo proof is mandatory. Please attach an evidence photo before completing.');
+          setBusyOrderId(null);
+          return;
+        }
+        if (note.length < 10) {
+          alert('Detailed resolution notes (minimum 10 characters) are mandatory before completing.');
+          setBusyOrderId(null);
+          return;
+        }
+      }
 
       if (file) {
         await uploadWorkOrderCompletionImage(order.workOrderId, file, targetStatus, note);
@@ -264,7 +282,12 @@ export default function TechnicianDashboard() {
               notesState[order.workOrderId] !== undefined
                 ? notesState[order.workOrderId]
                 : order.completionNote || '';
+            const trimmedNote = currentNote.trim();
             const hasExistingImage = Boolean(order.completionImage?.fileUrl);
+            const hasStagedFile = Boolean(filesState[order.workOrderId]);
+            const hasImage = hasStagedFile || hasExistingImage;
+            const hasValidNote = trimmedNote.length >= 10;
+            const canComplete = hasImage && hasValidNote;
 
             return (
               <div
@@ -347,7 +370,10 @@ export default function TechnicianDashboard() {
                           </div>
                         ) : (
                           <div className="add-missing-proof-box">
-                            <p className="no-image-text">No completion photo was attached.</p>
+                            <div className="missing-proof-alert">
+                              <AlertTriangle size={15} />
+                              <span>No completion photo was attached to this record.</span>
+                            </div>
                             <label className="upload-photo-btn">
                               <Camera size={14} /> Upload Completion Photo
                               <input
@@ -369,7 +395,7 @@ export default function TechnicianDashboard() {
                                   disabled={isBusy}
                                   onClick={() => handleUpdateStatusAndUpload(order, 'Completed')}
                                 >
-                                  {isBusy ? 'Saving...' : 'Save Photo'}
+                                  {isBusy ? 'Saving...' : 'Save Photo & Note'}
                                 </button>
                                 <button
                                   type="button"
@@ -382,12 +408,29 @@ export default function TechnicianDashboard() {
                             )}
                           </div>
                         )}
+
+                        <div className="tech-card-actions" style={{ marginTop: '12px' }}>
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            disabled={isBusy}
+                            onClick={() => handleUpdateStatusAndUpload(order, 'In Progress')}
+                            title="Reopen work order back to In Progress to test or update resolution"
+                          >
+                            <RefreshCw size={13} /> Reopen / Mark In Progress
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       /* Form to Complete and Upload Image */
                       <div className="active-completion-form">
                         <label className="form-label">
-                          Resolution / Completion Note
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <span>Resolution / Completion Note <span style={{ color: '#ef4444' }}>*</span></span>
+                            <small style={{ color: hasValidNote ? '#15803d' : '#64748b', fontWeight: 600 }}>
+                              {trimmedNote.length}/10 min chars {hasValidNote ? '✓' : ''}
+                            </small>
+                          </div>
                           <textarea
                             rows="2"
                             placeholder="Describe what was repaired or fixed (e.g. replaced circuit breaker, tested wiring)..."
@@ -403,7 +446,14 @@ export default function TechnicianDashboard() {
 
                         {/* Image Upload Area */}
                         <div className="photo-upload-section">
-                          <label className="form-label">Attach Completion Photo Proof</label>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <label className="form-label" style={{ margin: 0 }}>
+                              Attach Completion Photo Proof <span style={{ color: '#ef4444' }}>*</span>
+                            </label>
+                            <small style={{ color: hasImage ? '#15803d' : '#64748b', fontWeight: 600 }}>
+                              {hasImage ? 'Photo attached ✓' : 'Required'}
+                            </small>
+                          </div>
                           {previewUrl ? (
                             <div className="staged-preview-box">
                               <img src={previewUrl} alt="Staged Preview" />
@@ -434,6 +484,54 @@ export default function TechnicianDashboard() {
                           )}
                         </div>
 
+                        {/* Mandatory Completion Verification Checklist */}
+                        <div className={`completion-auth-box ${canComplete ? 'all-valid' : ''}`}>
+                          <div className="auth-box-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <ShieldCheck size={14} className={canComplete ? 'text-success' : 'text-amber'} />
+                              <span>Mandatory Completion Verification</span>
+                            </div>
+                            <span className={canComplete ? 'auth-status-valid' : 'auth-status-pending'}>
+                              {canComplete ? '✓ Ready to Complete' : 'Authentication Required'}
+                            </span>
+                          </div>
+
+                          <div className="auth-checklist">
+                            <div className={`auth-check-row ${hasImage ? 'satisfied' : 'pending'}`}>
+                              {hasImage ? (
+                                <CheckCircle2 size={14} className="text-success" />
+                              ) : (
+                                <AlertCircle size={14} className="text-amber" />
+                              )}
+                              <span>
+                                {hasImage
+                                  ? `Photo proof attached (${filesState[order.workOrderId]?.name || 'Verified Image'})`
+                                  : 'Completion photo proof is required (JPG, PNG, WEBP)'}
+                              </span>
+                            </div>
+
+                            <div className={`auth-check-row ${hasValidNote ? 'satisfied' : 'pending'}`}>
+                              {hasValidNote ? (
+                                <CheckCircle2 size={14} className="text-success" />
+                              ) : (
+                                <AlertCircle size={14} className="text-amber" />
+                              )}
+                              <span>
+                                {hasValidNote
+                                  ? `Resolution notes entered (${trimmedNote.length} characters)`
+                                  : `Resolution notes required (minimum 10 characters, currently ${trimmedNote.length}/10)`}
+                              </span>
+                            </div>
+                          </div>
+
+                          {!canComplete && (
+                            <p className="auth-helper-tip">
+                              <Lock size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: -1 }} />
+                              Completion locked: Technician must attach photo proof AND enter resolution notes before clicking "Complete & Submit Proof".
+                            </p>
+                          )}
+                        </div>
+
                         {/* Action buttons */}
                         <div className="tech-card-actions">
                           {order.status !== 'In Progress' && (
@@ -449,12 +547,31 @@ export default function TechnicianDashboard() {
 
                           <button
                             type="button"
-                            className="primary-button complete-btn"
-                            disabled={isBusy}
+                            className={`primary-button complete-btn ${!canComplete ? 'btn-locked' : ''}`}
+                            disabled={!canComplete || isBusy}
+                            title={
+                              !canComplete
+                                ? 'Mandatory: Upload completion photo AND enter resolution notes (min 10 characters) to enable completion'
+                                : 'Click to submit completion evidence and mark work completed'
+                            }
                             onClick={() => handleUpdateStatusAndUpload(order, 'Completed')}
                           >
-                            <CheckCircle2 size={16} />
-                            <span>{isBusy ? 'Saving & Uploading...' : 'Complete & Submit Proof'}</span>
+                            {isBusy ? (
+                              <>
+                                <RefreshCw size={14} className="spin" />
+                                <span>Saving & Uploading...</span>
+                              </>
+                            ) : canComplete ? (
+                              <>
+                                <CheckCircle2 size={16} />
+                                <span>Complete & Submit Proof</span>
+                              </>
+                            ) : (
+                              <>
+                                <Lock size={15} />
+                                <span>Complete & Submit Proof (Locked)</span>
+                              </>
+                            )}
                           </button>
                         </div>
                       </div>

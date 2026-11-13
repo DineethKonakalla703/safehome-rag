@@ -26,7 +26,11 @@ export const analyzeTicketImage = asyncHandler(async (req, res) => {
   const data = await fs.readFile(path.join(ticketUploadDirectory, attachment.fileName));
   const result = await callClaudeVisionJson('You analyze residential maintenance images conservatively. Do not invent details. Identify visible hazards and return JSON only.', `Ticket: ${ticket.title}. Return detectedIssue, visibleSafetyRisk, riskType, observations array, and confidence from 0 to 1.`, data.toString('base64'), attachment.mimeType, fallback);
   const valid = result && typeof result.detectedIssue === 'string' && typeof result.visibleSafetyRisk === 'boolean' && Array.isArray(result.observations) && Number(result.confidence) >= 0 && Number(result.confidence) <= 1;
-  attachment.aiImageAnalysis = { ...(valid ? result : fallback), confidence: Number(valid ? result.confidence : 0), provider: result === fallback ? fallback.provider : 'claude', modelVersion: process.env.CLAUDE_MODEL || '', fallbackUsed: result === fallback || !valid, analyzedAt: new Date() };
+  const riskType = Array.isArray(result?.riskType)
+    ? result.riskType.join(', ')
+    : (result?.riskType ? String(result.riskType) : null);
+  const analysisData = valid ? { ...result, riskType } : fallback;
+  attachment.aiImageAnalysis = { ...analysisData, confidence: Number(valid ? result.confidence : 0), provider: result === fallback ? fallback.provider : 'claude', modelVersion: process.env.CLAUDE_MODEL || '', fallbackUsed: result === fallback || !valid, analyzedAt: new Date() };
   if (attachment.aiImageAnalysis.visibleSafetyRisk) { ticket.safetyRisk = true; ticket.humanApprovalRequired = true; }
   await ticket.save(); await writeAIAudit({ action: attachment.aiImageAnalysis.fallbackUsed ? 'IMAGE_AI_ANALYSIS_FAILED' : 'IMAGE_AI_ANALYSIS_GENERATED', entityType: 'Ticket', entityId: ticket.ticketId, actorId: req.user.userId, message: `Image analysis completed for ${attachment.attachmentId}; fallback ${attachment.aiImageAnalysis.fallbackUsed}.` }); ok(res, attachment.aiImageAnalysis);
 });

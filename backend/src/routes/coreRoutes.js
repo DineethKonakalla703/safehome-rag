@@ -26,7 +26,7 @@ export const visitorRoutes = build(visitorController, managers, {
   allowCreateRoles: ['MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY', 'RESIDENT'],
   before: (router) => router.get('/verify-pass', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY', 'RESIDENT'), verifyGatePass),
 });
-visitorRoutes.patch('/:id/approve', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY', 'RESIDENT'), approveVisitor);
+visitorRoutes.patch('/:id/approve', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'RESIDENT'), approveVisitor);
 visitorRoutes.patch('/:id/check-in', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY'), checkInVisitor);
 visitorRoutes.patch('/:id/exit', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY'), exitVisitor);
 

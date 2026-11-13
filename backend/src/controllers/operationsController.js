@@ -51,10 +51,21 @@ export const checkInVisitor = asyncHandler(async (req, res) => {
 });
 
 export const verifyGatePass = asyncHandler(async (req, res) => {
-  const query = (req.query.passCode || req.params.code || '').trim().toUpperCase();
+  const query = (req.query.passCode || req.query.code || req.params.code || '').trim();
   if (!query) throw new AppError(400, 'Gate pass code or visitor phone is required.');
+  const queryUpper = query.toUpperCase();
+  const withPrefix = queryUpper.startsWith('GP-') ? queryUpper : `GP-${queryUpper}`;
   const visitor = await Visitor.findOne({
-    $or: [{ passCode: query }, { visitorId: query }, { phone: query }],
+    $or: [
+      { passCode: queryUpper },
+      { passCode: withPrefix },
+      { passCode: query },
+      { passCode: new RegExp(`^${query}$`, 'i') },
+      { passCode: new RegExp(`^GP-${query}$`, 'i') },
+      { visitorId: queryUpper },
+      { visitorId: query },
+      { phone: query },
+    ],
     ...visitorScope(req.user),
   });
   if (!visitor) throw new AppError(404, 'No visitor found matching this pass code or phone number.');

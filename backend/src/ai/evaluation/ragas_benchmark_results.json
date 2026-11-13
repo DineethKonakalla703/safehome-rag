@@ -1,0 +1,65 @@
+{
+  "evaluatedAt": "2026-11-10T08:32:32.701Z",
+  "durationMs": 17670,
+  "totalTestCases": 5,
+  "aggregateScores": {
+    "meanFaithfulness": 0.95,
+    "meanAnswerRelevance": 0.9,
+    "meanContextPrecision": 1,
+    "meanContextRecall": 0.8,
+    "meanRagasScore": 0.786
+  },
+  "targetThresholdMet": true,
+  "individualResults": [
+    {
+      "question": "What is the emergency shutdown procedure for a water pipe burst near the electrical panel?",
+      "scores": {
+        "faithfulness": 1,
+        "answerRelevance": 0.95,
+        "contextPrecision": 1,
+        "contextRecall": 1,
+        "ragasScore": 0.987
+      }
+    },
+    {
+      "question": "What are the permissible hours for clubhouse gym and tennis court?",
+      "scores": {
+        "faithfulness": 1,
+        "answerRelevance": 1,
+        "contextPrecision": 1,
+        "contextRecall": 1,
+        "ragasScore": 1
+      }
+    },
+    {
+      "question": "What is the procedure if a resident is stuck in an elevator in Block B?",
+      "scores": {
+        "faithfulness": 0.75,
+        "answerRelevance": 0.85,
+        "contextPrecision": 1,
+        "contextRecall": 0,
+        "ragasScore": 0.039
+      }
+    },
+    {
+      "question": "Are pets allowed in the children play park and swimming pool area?",
+      "scores": {
+        "faithfulness": 1,
+        "answerRelevance": 1,
+        "contextPrecision": 1,
+        "contextRecall": 1,
+        "ragasScore": 1
+      }
+    },
+    {
+      "question": "How do I request solar panel installation on the terrace?",
+      "scores": {
+        "faithfulness": 1,
+        "answerRelevance": 0.7,
+        "contextPrecision": 1,
+        "contextRecall": 1,
+        "ragasScore": 0.903
+      }
+    }
+  ]
+}
