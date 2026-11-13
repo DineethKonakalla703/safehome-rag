@@ -39,8 +39,10 @@ const roleOptions = [
   { role: 'MAIN_ADMIN', title: 'Main Admin', email: 'admin@safehome.com', icon: Crown, theme: 'main-admin' },
   { role: 'BLOCK_SUB_ADMIN', title: 'Block Admin', email: 'blocka.admin@safehome.com', icon: Building2, theme: 'block-admin' },
   { role: 'RESIDENT', title: 'Resident', email: 'resident1@safehome.com', icon: Home, theme: 'resident' },
-  { role: 'TECHNICIAN', title: 'Technician', email: 'technician@safehome.com', icon: Wrench, theme: 'technician' },
   { role: 'SECURITY', title: 'Security', email: 'security@safehome.com', icon: Shield, theme: 'security' },
+  { role: 'TECHNICIAN', title: 'Tech Suresh (Elec)', email: 'technician@safehome.com', icon: Wrench, theme: 'technician' },
+  { role: 'TECHNICIAN_RAMESH', title: 'Tech Ramesh (Plumb)', email: 'ramesh@safehome.com', icon: Wrench, theme: 'technician' },
+  { role: 'TECHNICIAN_KIRAN', title: 'Tech Kiran (General)', email: 'kiran@safehome.com', icon: Wrench, theme: 'technician' },
   { role: 'FACILITY_MANAGER', title: 'Facility Manager', email: 'facility@safehome.com', icon: Users, theme: 'facility' },
 ];
 
@@ -155,8 +157,7 @@ export default function Login() {
   };
 
   const chooseRole = (option) => {
-    const seededUser = users.find((user) => user.role === option.role);
-    setForm({ email: seededUser?.email || option.email, password: 'Demo@123' });
+    setForm({ email: option.email, password: 'Demo@123' });
     setSelectedRole(option.role);
     setState((v) => ({ ...v, error: null }));
   };

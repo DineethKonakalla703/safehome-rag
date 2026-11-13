@@ -50,6 +50,8 @@ async function seed() {
       { userId: 'U002', name: 'Block A Admin', email: 'blocka.admin@safehome.com', password: 'Demo@123', role: 'BLOCK_SUB_ADMIN', communityId: 'C001', blockId: 'B001', status: 'Active' },
       { userId: 'U003', name: 'Resident One', email: 'resident1@safehome.com', password: 'Demo@123', role: 'RESIDENT', communityId: 'C001', blockId: 'B001', apartmentId: 'A102', phone: '9000000003', ownerOrTenant: 'Tenant', familyMembers: 3, status: 'Active' },
       { userId: 'U004', name: 'Technician Suresh', email: 'technician@safehome.com', password: 'Demo@123', role: 'TECHNICIAN', communityId: 'C001', blockId: 'B001', technicianId: 'T002', status: 'Active' },
+      { userId: 'U007', name: 'Technician Ramesh', email: 'ramesh@safehome.com', password: 'Demo@123', role: 'TECHNICIAN', communityId: 'C001', blockId: 'B001', technicianId: 'T001', status: 'Active' },
+      { userId: 'U008', name: 'Technician Kiran', email: 'kiran@safehome.com', password: 'Demo@123', role: 'TECHNICIAN', communityId: 'C001', blockId: 'B001', technicianId: 'T003', status: 'Active' },
       { userId: 'U005', name: 'Security Officer', email: 'security@safehome.com', password: 'Demo@123', role: 'SECURITY', communityId: 'C001', blockId: 'B001', status: 'Active' },
       { userId: 'U006', name: 'Facility Manager', email: 'facility@safehome.com', password: 'Demo@123', role: 'FACILITY_MANAGER', communityId: 'C001', status: 'Active' },
     ]);
