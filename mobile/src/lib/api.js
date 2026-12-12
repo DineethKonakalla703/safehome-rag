@@ -10,7 +10,8 @@ function resolveApiUrl() {
   const host = hostUri.split(':')[0];
   if (Platform.OS === 'web') return 'http://localhost:5000/api';
   if (host && host !== 'localhost' && host !== '127.0.0.1') return `http://${host}:5000/api`;
-  return Platform.OS === 'android' ? 'http://10.0.2.2:5000/api' : 'http://localhost:5000/api';
+  // Development fallback for physical devices on local network
+  return 'http://192.168.0.148:5000/api';
 }
 export const API_URL = resolveApiUrl();
 

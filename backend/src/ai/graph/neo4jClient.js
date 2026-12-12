@@ -1,8 +1,7 @@
 /**
- * Dedicated Neo4j Graph Database Client
- * Supports:
- * 1. Live Neo4j Cypher Transaction API (HTTP / Bolt)
- * 2. High-performance Embedded Property Graph Engine for zero-downtime offline/dev reliability
+ * Experimental Property Graph Client (Embedded Prototype + Optional Unverified Neo4j HTTP Ping)
+ * NOTE: No official `neo4j-driver` dependency is installed and live Neo4j runtime traversal
+ * is experimental/unverified. The active graph module uses the embedded InMemoryGraph engine.
  */
 
 import http from 'node:http';
@@ -143,9 +142,9 @@ class InMemoryGraph {
 
 class Neo4jClient {
   constructor() {
-    this.uri = process.env.NEO4J_URI || 'http://localhost:7474';
-    this.user = process.env.NEO4J_USER || 'neo4j';
-    this.password = process.env.NEO4J_PASSWORD || 'password';
+    this.uri = process.env.NEO4J_URI || '';
+    this.user = process.env.NEO4J_USERNAME || process.env.NEO4J_USER || '';
+    this.password = process.env.NEO4J_PASSWORD || '';
     this.database = process.env.NEO4J_DATABASE || 'neo4j';
     this.embedded = new InMemoryGraph();
     this.isLive = false;
@@ -154,7 +153,16 @@ class Neo4jClient {
   }
 
   async checkConnection() {
-    // Attempt HTTP Cypher endpoint ping
+    if (!this.uri || !this.user || !this.password) {
+      this.isLive = false;
+      return {
+        connected: false,
+        mode: 'EMBEDDED_GRAPH_EXPERIMENTAL',
+        experimental: true,
+        uri: this.uri || null,
+        note: 'Neo4j credentials not configured; running experimental embedded InMemoryGraph.',
+      };
+    }
     try {
       const httpUrl = this.uri.replace('bolt://', 'http://').replace('neo4j://', 'http://');
       const url = new URL('/db/' + this.database + '/tx/commit', httpUrl.includes(':7474') ? httpUrl : 'http://localhost:7474');
@@ -174,14 +182,14 @@ class Neo4jClient {
 
       if (response.ok) {
         this.isLive = true;
-        return { connected: true, mode: 'NEO4J_REMOTE_HTTP', uri: this.uri };
+        return { connected: true, mode: 'NEO4J_REMOTE_HTTP_EXPERIMENTAL', experimental: true, uri: this.uri };
       }
     } catch {
       // Offline or daemon not present
     }
 
     this.isLive = false;
-    return { connected: false, mode: 'EMBEDDED_GRAPH_FALLBACK', uri: this.uri };
+    return { connected: false, mode: 'EMBEDDED_GRAPH_EXPERIMENTAL', experimental: true, uri: this.uri };
   }
 
   /**
@@ -279,10 +287,12 @@ class Neo4jClient {
     const stats = this.embedded.getStats();
     return {
       status: 'ok',
-      neo4jUri: this.uri,
+      experimental: true,
+      neo4jConfigured: Boolean(this.uri && this.user && this.password),
       database: this.database,
       driverMode: liveStatus.mode,
       isLiveConnected: liveStatus.connected,
+      statusNote: 'Embedded property-graph prototype; live Neo4j driver/Cypher traversal is experimental and unverified.',
       graphSummary: stats,
     };
   }

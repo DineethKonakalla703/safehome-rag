@@ -126,33 +126,36 @@ export default function Billing() {
 
   const handleOpenCheckout = async (bill) => {
     setCheckoutBill(bill);
+    setCheckoutOrder(null);
     setCheckoutSuccess(null);
     setCheckoutLoading(true);
     try {
       const order = await createCheckoutOrder(bill.id);
       setCheckoutOrder(order);
     } catch (err) {
-      console.warn('Checkout order fallback:', err.message);
-      setCheckoutOrder({
-        orderId: `order_sim_${bill.id}_${Date.now().toString(36)}`,
-        amount: Math.round(bill.totalAmount * 100),
-        currency: 'INR',
-      });
+      alert(`Unable to initialize secure payment order: ${err.message}`);
+      setCheckoutBill(null);
     } finally {
       setCheckoutLoading(false);
     }
   };
 
   const handleConfirmCheckoutPayment = async () => {
-    if (!checkoutBill) return;
+    if (!checkoutBill || !checkoutOrder?.orderId) return;
     setCheckoutLoading(true);
     try {
-      const orderId = checkoutOrder?.orderId || `order_${checkoutBill.id}`;
-      const paymentId = `pay_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+      const orderId = checkoutOrder.orderId;
+      const paymentId = checkoutOrder.simulatedPaymentId;
+      const signature = checkoutOrder.simulationSignature;
+      if (!paymentId || !signature) {
+        throw new Error('Live payment gateway verification callback is required to complete this payment.');
+      }
       const payload = {
-        razorpay_order_id: orderId,
-        razorpay_payment_id: paymentId,
-        razorpay_signature: `sig_${Date.now().toString(36)}`,
+        orderId,
+        paymentId,
+        signature,
+        amount: checkoutOrder.amount,
+        currency: checkoutOrder.currency || 'INR',
         paymentMethod:
           checkoutMethod === 'UPI'
             ? `UPI (${checkoutUpiId})`

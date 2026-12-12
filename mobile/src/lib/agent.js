@@ -58,6 +58,7 @@ const ROUTES = [
   [/^\/parcels/, () => '/parcels'],
   [/^\/sos/, () => '/sos'],
   [/^\/staff/, () => '/staff'],
+  [/^\/residents/, () => '/residents'],
   [/^\/maintenance/, () => '/maintenance'],
   [/^\/forum/, () => '/forum'],
   [/^\/accounts/, () => '/accounts'],

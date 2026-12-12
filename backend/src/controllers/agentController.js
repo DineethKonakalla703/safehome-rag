@@ -17,11 +17,21 @@ export const agentChat = async (req, res) => {
 
   let closed = false;
   res.on('close', () => { closed = true; });
-  const emit = (event, data) => { if (!closed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
-  const heartbeat = setInterval(() => { if (!closed) res.write(': ping\n\n'); }, 15000);
+  const emit = (event, data) => {
+    if (!closed && !res.writableEnded) {
+      try {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      } catch {
+        closed = true;
+      }
+    }
+  };
+  const heartbeat = setInterval(() => {
+    if (!closed && !res.writableEnded) res.write(': ping\n\n');
+  }, 15000);
 
   try {
-    const port = req.socket.localPort || process.env.PORT || 5000;
+    const port = req.socket?.localPort || process.env.PORT || 5000;
     const result = await runAgentTurn({
       user: req.user,
       authorization: req.headers.authorization,
@@ -41,10 +51,10 @@ export const agentChat = async (req, res) => {
       : status === 404 && /model/i.test(error.message || '') ? `The configured CLAUDE_MODEL (${process.env.CLAUDE_MODEL}) was not found.`
       : error.message || 'The AI copilot failed.';
     console.warn(`[agent] ${req.requestId}: ${error.name || 'Error'} ${status || ''} ${error.message}`);
-    emit('error', { message });
+    emit('error', { message, status: status || 500 });
   } finally {
     clearInterval(heartbeat);
-    res.end();
+    if (!res.writableEnded) res.end();
   }
 };
 

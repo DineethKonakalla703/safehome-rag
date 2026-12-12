@@ -43,7 +43,14 @@ const allowedOrigins = String(process.env.CLIENT_URL || 'http://localhost:5173')
 // In development also allow any localhost port (Expo web preview runs on :8081). Native apps send no Origin.
 const devLocalhost = (origin) => process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin) || devLocalhost(origin)) return callback(null, true); return callback(new Error('Origin is not allowed by CORS.')); }, credentials: true }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl?.startsWith('/api/bills/webhook')) {
+      req.rawBody = buf.toString('utf8');
+    }
+  },
+}));
 app.use(sanitizeInput);
 app.use('/api', apiLimiter);
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
@@ -118,4 +125,10 @@ async function start() {
   }
 }
 
-start();
+const isDirectExecution = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectExecution && process.env.NODE_ENV !== 'test') {
+  start();
+}
+
+export { app, start };
+export default app;

@@ -1,5 +1,6 @@
 import { ACTIONS, REPORTS, RESOURCES, pageAllowed } from './catalog.js';
 import { INTERNAL_AGENT_TOKEN } from '../../middleware/security.js';
+import { frameUntrustedText, redactPiiText } from '../security/piiRedactor.js';
 
 const resourceKeys = Object.keys(RESOURCES);
 const actionKeys = Object.keys(ACTIONS);
@@ -238,11 +239,19 @@ export function describeToolCall(name, input = {}) {
 
 // ---------- execution ----------
 
+const TOOL_TIMEOUT_MS = () => Math.max(2000, Number(process.env.AGENT_TOOL_TIMEOUT_MS || 15000));
+
 async function api(ctx, method, path, body) {
   const response = await fetch(`${ctx.baseUrl}/api${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', Authorization: ctx.authorization, 'x-agent-internal': INTERNAL_AGENT_TOKEN, 'x-request-id': `agent-${ctx.requestId}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: ctx.authorization,
+      'x-agent-internal': INTERNAL_AGENT_TOKEN,
+      'x-request-id': `agent-${ctx.requestId}`,
+    },
     body: body && method !== 'GET' ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(TOOL_TIMEOUT_MS()),
   });
   let payload = null;
   try { payload = await response.json(); } catch { /* non-JSON */ }
@@ -254,21 +263,34 @@ async function api(ctx, method, path, body) {
   return payload?.data;
 }
 
-const DROP_FIELDS = new Set(['_id', 'password', 'embedding', 'passwordResetTokenHash', 'attachments', 'aiHistory', 'content']);
+const DROP_FIELDS = new Set([
+  '_id', 'password', 'passwordHash', 'passwordResetTokenHash', 'embedding', 'legacyHashEmbedding',
+  'attachments', 'aiHistory', 'content', 'phone', 'mobile', 'email', 'emergencyContact',
+  'address', 'homeAddress', 'razorpay_signature', 'signature', 'paymentMethod', 'token', 'jwt', 'secret',
+]);
+const UNTRUSTED_TEXT_FIELDS = new Set(['description', 'completionNote', 'message', 'comment', 'body', 'answer']);
 // API timestamps are UTC ISO strings; the model misreads their date part near midnight, so show them in IST.
 const ISO_TS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 export function toIst(iso) {
   const d = new Date(new Date(iso).getTime() + 330 * 60000).toISOString();
   return `${d.slice(0, 10)} ${d.slice(11, 16)} IST`;
 }
-function compact(value, depth = 0) {
-  if (typeof value === 'string' && ISO_TS.test(value)) return toIst(value);
-  if (Array.isArray(value)) return value.slice(0, 8).map((v) => compact(v, depth + 1));
+function compact(value, depth = 0, fieldName = '') {
+  if (typeof value === 'string') {
+    if (ISO_TS.test(value)) return toIst(value);
+    const cleaned = redactPiiText(value);
+    const truncated = cleaned.length > 400 ? `${cleaned.slice(0, 400)}…` : cleaned;
+    return UNTRUSTED_TEXT_FIELDS.has(fieldName) ? frameUntrustedText(truncated, `crm_${fieldName}`) : truncated;
+  }
+  if (Array.isArray(value)) return value.slice(0, 8).map((v) => compact(v, depth + 1, fieldName));
   if (value && typeof value === 'object') {
     if (depth > 2) return '[…]';
-    return Object.fromEntries(Object.entries(value).filter(([k, v]) => !DROP_FIELDS.has(k) && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [k, compact(v, depth + 1)]));
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k, v]) => !DROP_FIELDS.has(k) && v !== null && v !== '' && !(Array.isArray(v) && !v.length))
+        .map(([k, v]) => [k, compact(v, depth + 1, k)])
+    );
   }
-  if (typeof value === 'string' && value.length > 400) return `${value.slice(0, 400)}…`;
   return value;
 }
 
@@ -345,15 +367,76 @@ async function runAction(ctx, input) {
 // Checks that can be decided before any API call (unknown action, role not allowed, unsupported verb).
 // The runner uses it so the user is never shown an approval card for something that is bound to fail.
 const VERB_FOR = { create_record: 'create', update_record: 'update', delete_record: 'delete' };
+const ROLE_FIELD_FOR = { create_record: 'createRoles', update_record: 'updateRoles', delete_record: 'deleteRoles' };
+const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
 export function precheckTool(user, name, input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return 'Tool arguments must be a JSON object.';
+  }
+  if (input.id !== undefined && input.id !== null && !SAFE_ID_RE.test(String(input.id))) {
+    return 'Invalid record id format.';
+  }
+  if (name === 'query_records') {
+    if (!RESOURCES[input.resource]) return `Unknown resource ${input.resource}`;
+    if (input.limit !== undefined && (!Number.isInteger(Number(input.limit)) || Number(input.limit) < 1 || Number(input.limit) > 50)) {
+      return 'limit must be an integer between 1 and 50.';
+    }
+  }
+  if (name === 'get_record') {
+    if (!RESOURCES[input.resource]) return `Unknown resource ${input.resource}`;
+    if (!input.id) return 'get_record requires a valid record id.';
+  }
   if (name === 'run_action') {
     const action = ACTIONS[input.action];
     if (!action) return `Unknown action ${input.action}`;
     if (action.roles && !action.roles.includes(user?.role)) return `Your role (${user?.role}) cannot run ${input.action}.`;
+    if (action.path.includes(':id') && !input.id) return `${input.action} requires a target record id.`;
   }
-  if (VERB_FOR[name] && !RESOURCES[input.resource]?.verbs.includes(VERB_FOR[name])) {
-    return name === 'create_record' ? `Creating ${input.resource} is not supported. Check the catalog for a matching action.`
-      : name === 'update_record' ? `${input.resource} cannot be edited directly; use run_action.` : `${input.resource} cannot be deleted.`;
+  if (name === 'get_report') {
+    const report = REPORTS[input.report];
+    if (!report) return `Unknown report ${input.report}`;
+    if (!report.roles.includes(user?.role)) return `The ${input.report} report is not available for your role.`;
+  }
+  if (name === 'navigate') {
+    const navPath = String(input.path || '').trim();
+    if (!navPath.startsWith('/')) return 'Path must start with "/".';
+    if (!pageAllowed(user?.role, navPath)) return `${navPath} is not available for your role.`;
+  }
+  if (VERB_FOR[name]) {
+    const res = RESOURCES[input.resource];
+    if (!res) return `Unknown resource ${input.resource}`;
+    if (!res.verbs.includes(VERB_FOR[name])) {
+      return name === 'create_record' ? `Creating ${input.resource} is not supported. Check the catalog for a matching action.`
+        : name === 'update_record' ? `${input.resource} cannot be edited directly; use run_action.` : `${input.resource} cannot be deleted.`;
+    }
+    const allowedRoles = res[ROLE_FIELD_FOR[name]];
+    if (allowedRoles && !allowedRoles.includes(user?.role)) {
+      return `Your role (${user?.role}) cannot ${VERB_FOR[name]} ${input.resource}.`;
+    }
+    if ((name === 'update_record' || name === 'delete_record') && !input.id) {
+      return `${name} requires a valid record id.`;
+    }
+    if ((name === 'create_record' || name === 'update_record') && input.data !== undefined && (typeof input.data !== 'object' || input.data === null || Array.isArray(input.data))) {
+      return `${name} requires a JSON object in data.`;
+    }
+  }
+  if (name === 'bulk_build') {
+    const walk = (nodes) => {
+      for (const n of nodes || []) {
+        const res = RESOURCES[n?.resource];
+        if (!res) return `Unknown resource "${n?.resource}".`;
+        if (!res.verbs.includes('create')) return `${n.resource} cannot be created.`;
+        if (res.createRoles && !res.createRoles.includes(user?.role)) {
+          return `Your role (${user?.role}) cannot create ${n.resource}.`;
+        }
+        const err = walk(n.children);
+        if (err) return err;
+      }
+      return null;
+    };
+    const bulkErr = walk(input.nodes);
+    if (bulkErr) return bulkErr;
   }
   return null;
 }

@@ -32,26 +32,13 @@ export class GraphTraversalEngine {
     const visitedEdges = new Map(); // edgeId -> edge
     const paths = []; // array of { path: string[], length: number }
 
-    // If connected to live Neo4j, attempt native multi-hop Cypher traversal
-    if (this.client.isLive && seeds.length > 0) {
-      try {
-        const cypher = `
-          MATCH (start) WHERE start.id IN $seeds
-          MATCH path = (start)-[r*1..${Math.min(maxDepth, 4)}]-(target)
-          RETURN path LIMIT ${limit}
-        `;
-        const res = await this.client.runCypher(cypher, { seeds });
-        if (res.success && res.results.length > 0) {
-          // Native Neo4j path resolution
-          return this.formatTraversalResult(seeds, visitedNodes, visitedEdges, paths);
-        }
-      } catch (err) {
-        console.warn(`Cypher multi-hop query failed (${err.message}). Using embedded traversal engine.`);
-      }
+    // Remote live Neo4j Cypher path parsing is experimental/unavailable; traverse embedded property graph.
+    if (this.client.isLive) {
+      console.warn('Live Neo4j Cypher traversal is marked experimental/unavailable; executing embedded BFS traversal.');
     }
 
-    // High-performance BFS Multi-Hop Traversal (Embedded / Live Hybrid)
-    // Queue stores: { nodeId, currentDepth, currentPath: [nodeId] }
+    // BFS Multi-Hop Traversal (Embedded Property Graph Prototype)
+    // Queue stores: { nodeId, currentDepth, currentPath: [node] }
     const queue = [];
 
     for (const seedId of seeds) {

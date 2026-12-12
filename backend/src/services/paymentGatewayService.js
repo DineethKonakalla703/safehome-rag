@@ -1,8 +1,56 @@
 import crypto from 'node:crypto';
+import { AppError } from '../utils/http.js';
 
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
-const IS_TEST_MODE = !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET;
+const getRazorpayConfig = () => ({
+  keyId: process.env.RAZORPAY_KEY_ID || '',
+  keySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+});
+
+const isProduction = () => process.env.NODE_ENV === 'production';
+
+const hasLiveRazorpayConfig = () => {
+  const { keyId, keySecret } = getRazorpayConfig();
+  return Boolean(
+    keyId &&
+    keySecret &&
+    !keyId.includes('YourKeyIdHere') &&
+    !keySecret.includes('YourKeySecretHere')
+  );
+};
+
+// Simulation is strictly disallowed in production and can also be disabled explicitly via env.
+export const isPaymentSimulationEnabled = () => {
+  if (isProduction() || hasLiveRazorpayConfig()) return false;
+  return String(process.env.PAYMENT_SIMULATION_ENABLED ?? 'true').toLowerCase() === 'true';
+};
+
+// Ephemeral per-process simulation secret when running non-production test/dev checkout without live keys.
+const SIM_PROCESS_SECRET = crypto.randomBytes(32).toString('hex');
+const getSimulationSecret = () => process.env.PAYMENT_SIMULATION_SECRET || SIM_PROCESS_SECRET;
+
+export function timingSafeHexEquals(expectedHex, providedHex) {
+  if (typeof expectedHex !== 'string' || typeof providedHex !== 'string') return false;
+  if (!expectedHex || expectedHex.length !== providedHex.length) return false;
+  try {
+    const a = Buffer.from(expectedHex, 'hex');
+    const b = Buffer.from(providedHex, 'hex');
+    if (a.length === 0 || a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+export function signSimulationPayment(orderId, paymentId) {
+  if (!isPaymentSimulationEnabled()) {
+    throw new AppError(403, 'Payment simulation is disabled.');
+  }
+  return crypto
+    .createHmac('sha256', getSimulationSecret())
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+}
 
 /**
  * Calculates standard GST tax breakdown (18% GST: 9% CGST + 9% SGST)
@@ -10,7 +58,6 @@ const IS_TEST_MODE = !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET;
  */
 export function calculateTaxBreakdown(totalAmount) {
   const total = Number(totalAmount) || 0;
-  // totalAmount = baseAmount * 1.18
   const baseAmount = Math.round((total / 1.18) * 100) / 100;
   const gstAmount = Math.round((total - baseAmount) * 100) / 100;
   const cgst = Math.round((gstAmount / 2) * 100) / 100;
@@ -22,97 +69,128 @@ export function calculateTaxBreakdown(totalAmount) {
     sgst,
     totalGst: gstAmount,
     totalAmount: total,
-    sacCode: '9995', // Maintenance and repair services
+    sacCode: '9995',
     taxRatePercentage: 18,
   };
 }
 
 /**
- * Creates a payment order for a bill.
+ * Creates a payment order for a bill. Fails closed in production if live gateway credentials are absent.
  */
 export async function createPaymentOrder(bill) {
   const amountInPaise = Math.round((bill.totalAmount || 0) * 100);
-  const currency = 'INR';
-  const receipt = `RCT-${bill.billId}-${Date.now().toString().slice(-4)}`;
-
-  if (!IS_TEST_MODE) {
-    try {
-      const auth = Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64');
-      const response = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Basic ${auth}`,
-        },
-        body: JSON.stringify({
-          amount: amountInPaise,
-          currency,
-          receipt,
-          notes: {
-            billId: bill.billId,
-            residentId: bill.residentId,
-            apartmentId: bill.apartmentId,
-            billType: bill.billType || 'Repair',
-          },
-        }),
-      });
-
-      if (response.ok) {
-        const orderData = await response.json();
-        return {
-          orderId: orderData.id,
-          amount: orderData.amount,
-          currency: orderData.currency,
-          keyId: RAZORPAY_KEY_ID,
-          isLiveGateway: true,
-          receipt,
-        };
-      }
-    } catch (err) {
-      console.warn('Live Razorpay order creation failed, falling back to simulated order:', err.message);
-    }
+  if (!Number.isFinite(amountInPaise) || amountInPaise <= 0) {
+    throw new AppError(400, 'Bill amount must be greater than zero to initiate payment.');
   }
 
-  // Secure simulated payment order
+  const currency = 'INR';
+  const receipt = `RCT-${bill.billId}-${Date.now().toString().slice(-4)}`;
+  const { keyId, keySecret } = getRazorpayConfig();
+
+  if (hasLiveRazorpayConfig()) {
+    const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const response = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${auth}`,
+      },
+      body: JSON.stringify({
+        amount: amountInPaise,
+        currency,
+        receipt,
+        notes: {
+          billId: bill.billId,
+          residentId: bill.residentId,
+          apartmentId: bill.apartmentId,
+          billType: bill.billType || 'Repair',
+        },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      throw new AppError(502, `Payment gateway returned status ${response.status}.`);
+    }
+
+    const orderData = await response.json();
+    return {
+      orderId: orderData.id,
+      amount: orderData.amount,
+      currency: orderData.currency || currency,
+      keyId,
+      isLiveGateway: true,
+      receipt,
+    };
+  }
+
+  if (!isPaymentSimulationEnabled()) {
+    throw new AppError(503, 'Online payment gateway is not configured.');
+  }
+
+  // Development/test simulation order (strictly non-production).
   const orderId = `order_sim_${crypto.randomBytes(8).toString('hex')}`;
+  const simulatedPaymentId = `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
+  const simulationSignature = signSimulationPayment(orderId, simulatedPaymentId);
+
   return {
     orderId,
     amount: amountInPaise,
     currency,
-    keyId: RAZORPAY_KEY_ID || 'rzp_test_safehome_gateway',
+    keyId: 'rzp_test_safehome_simulation',
     isLiveGateway: false,
+    isSimulation: true,
+    simulatedPaymentId,
+    simulationSignature,
     receipt,
   };
 }
 
 /**
- * Verifies payment signature from gateway or simulated checkout.
+ * Verifies payment signature from live Razorpay or non-production simulation using constant-time HMAC comparison.
  */
 export function verifyPaymentSignature({ orderId, paymentId, signature }) {
-  if (!orderId || !paymentId) return false;
+  if (!orderId || !paymentId || !signature) return false;
+  const { keySecret } = getRazorpayConfig();
 
-  if (!IS_TEST_MODE && signature) {
-    try {
-      const generated = crypto
-        .createHmac('sha256', RAZORPAY_KEY_SECRET)
-        .update(`${orderId}|${paymentId}`)
-        .digest('hex');
-      return generated === signature;
-    } catch {
-      return false;
-    }
+  if (hasLiveRazorpayConfig()) {
+    const expected = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+    return timingSafeHexEquals(expected, String(signature));
   }
 
-  // In test mode or simulated checkout, valid if order and payment ids match format
-  return (
-    orderId.startsWith('order_') &&
-    (paymentId.startsWith('pay_') || paymentId.startsWith('test_') || paymentId.length >= 8)
-  );
+  if (!isPaymentSimulationEnabled()) {
+    return false;
+  }
+
+  // Even in simulation mode, require a valid server-HMAC signature (rejects arbitrary strings).
+  if (!String(orderId).startsWith('order_sim_') || !String(paymentId).startsWith('pay_sim_')) {
+    return false;
+  }
+  const expectedSim = crypto
+    .createHmac('sha256', getSimulationSecret())
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+  return timingSafeHexEquals(expectedSim, String(signature));
 }
 
 /**
- * Generates official formatted Tax Invoice Number
+ * Verifies Razorpay webhook HMAC-SHA256 signature against the exact raw HTTP request body.
  */
+export function verifyWebhookSignature({ rawBody, signature }) {
+  if (!rawBody || !signature) return false;
+  const { webhookSecret } = getRazorpayConfig();
+  if (!webhookSecret || webhookSecret.includes('Your')) return false;
+
+  const expected = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(rawBody)
+    .digest('hex');
+  return timingSafeHexEquals(expected, String(signature));
+}
+
 export function generateInvoiceNumber(billId) {
   const d = new Date();
   const year = d.getFullYear();

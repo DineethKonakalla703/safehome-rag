@@ -1,44 +1,44 @@
 {
-  "evaluatedAt": "2026-11-10T08:32:32.701Z",
-  "durationMs": 17670,
+  "evaluatedAt": "2026-11-18T00:37:08.236Z",
+  "durationMs": 2,
   "totalTestCases": 5,
   "aggregateScores": {
-    "meanFaithfulness": 0.95,
-    "meanAnswerRelevance": 0.9,
+    "meanFaithfulness": 1,
+    "meanAnswerRelevance": 0.67,
     "meanContextPrecision": 1,
     "meanContextRecall": 0.8,
-    "meanRagasScore": 0.786
+    "meanRagasScore": 0.724
   },
-  "targetThresholdMet": true,
+  "targetThresholdMet": false,
   "individualResults": [
     {
       "question": "What is the emergency shutdown procedure for a water pipe burst near the electrical panel?",
       "scores": {
         "faithfulness": 1,
-        "answerRelevance": 0.95,
+        "answerRelevance": 0.633,
         "contextPrecision": 1,
         "contextRecall": 1,
-        "ragasScore": 0.987
+        "ragasScore": 0.873
       }
     },
     {
       "question": "What are the permissible hours for clubhouse gym and tennis court?",
       "scores": {
         "faithfulness": 1,
-        "answerRelevance": 1,
+        "answerRelevance": 0.718,
         "contextPrecision": 1,
         "contextRecall": 1,
-        "ragasScore": 1
+        "ragasScore": 0.911
       }
     },
     {
       "question": "What is the procedure if a resident is stuck in an elevator in Block B?",
       "scores": {
-        "faithfulness": 0.75,
-        "answerRelevance": 0.85,
+        "faithfulness": 1,
+        "answerRelevance": 0.5,
         "contextPrecision": 1,
         "contextRecall": 0,
-        "ragasScore": 0.039
+        "ragasScore": 0.038
       }
     },
     {
@@ -55,10 +55,10 @@
       "question": "How do I request solar panel installation on the terrace?",
       "scores": {
         "faithfulness": 1,
-        "answerRelevance": 0.7,
+        "answerRelevance": 0.5,
         "contextPrecision": 1,
         "contextRecall": 1,
-        "ragasScore": 0.903
+        "ragasScore": 0.8
       }
     }
   ]

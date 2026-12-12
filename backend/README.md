@@ -15,7 +15,7 @@ CLIENT_URL=http://localhost:5173
 JWT_SECRET=replace_with_a_long_random_secret
 JWT_EXPIRES_IN=3d
 ANTHROPIC_API_KEY=
-CLAUDE_MODEL=claude-3-5-sonnet-latest
+CLAUDE_MODEL=claude-sonnet-4-6
 AI_PROVIDER=claude
 AI_FALLBACK_ENABLED=true
 ```

@@ -1,6 +1,6 @@
 /**
- * High-performance Caching Service
- * Supports In-Memory Map with TTL and Redis connection when REDIS_URL is configured.
+ * In-Memory TTL Caching Service
+ * Uses an in-process Map with per-key TTL expiration (no external Redis server required or used).
  */
 
 const memoryCache = new Map();

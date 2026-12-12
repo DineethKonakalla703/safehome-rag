@@ -34,13 +34,15 @@ async function roleFilter(query) {
 const authFilter = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId', technicianField: 'assignedTechnicianId' });
 
 export const listTickets = asyncHandler(async (req, res) => {
-  const filter = req.user ? authFilter(req.user) : await roleFilter(req.query);
+  if (!req.user) throw new AppError(401, 'Authentication required.');
+  const filter = authFilter(req.user);
   const records = await Ticket.find(filter).sort({ createdAt: -1 });
   ok(res, await decorateTickets(records), { count: records.length });
 });
 
 export const getTicket = asyncHandler(async (req, res) => {
-  const filter = req.user ? authFilter(req.user) : await roleFilter(req.query);
+  if (!req.user) throw new AppError(401, 'Authentication required.');
+  const filter = authFilter(req.user);
   const record = await Ticket.findOne({ ticketId: req.params.ticketId, ...filter });
   if (!record) throw new AppError(404, 'Ticket not found.');
   ok(res, (await decorateTickets([record]))[0]);

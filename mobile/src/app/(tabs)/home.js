@@ -219,12 +219,13 @@ function RoleHome({ user, data }) {
         <Stat label="Open requests" value={s.openTickets ?? open.length} icon="tool" onPress={() => router.push('/requests')} />
         <Stat label="High risk" value={s.highRiskTickets ?? 0} icon="alert-triangle" tone="danger" onPress={() => router.push('/requests')} />
         <Stat label="Bills pending" value={s.pendingBills ?? 0} icon="file-text" tone="warning" onPress={() => router.push('/bills')} />
-        <Stat label={user.role === 'MAIN_ADMIN' ? 'Residents' : 'SLA at risk'} value={user.role === 'MAIN_ADMIN' ? s.totalResidents ?? 0 : s.slaRiskTickets ?? 0} icon="users" tone="info" />
+        <Stat label={user.role === 'MAIN_ADMIN' ? 'Residents' : 'SLA at risk'} value={user.role === 'MAIN_ADMIN' ? s.totalResidents ?? 0 : s.slaRiskTickets ?? 0} icon="users" tone="info" onPress={() => router.push('/residents')} />
       </View>
       {MANAGERS.includes(user.role) ? (
         <>
           <SectionHeader title="Manage" />
           <QuickActions items={[
+            { label: 'Residents', icon: 'users', href: '/residents' },
             { label: 'Move requests', icon: 'truck', href: '/move' },
             { label: 'Accounts', icon: 'pie-chart', href: '/accounts' },
             { label: 'Notices', icon: 'volume-2', href: '/notices' },

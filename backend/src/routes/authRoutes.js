@@ -2,10 +2,18 @@ import { Router } from 'express';
 import { changePassword, login, me, requestPasswordReset, resetPassword } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
 import { loginLimiter } from '../middleware/security.js';
+import { validate } from '../middleware/validate.js';
+import {
+  changePasswordSchema,
+  loginSchema,
+  requestResetSchema,
+  resetPasswordSchema,
+} from '../validation/schemas.js';
+
 const router = Router();
-router.post('/login', loginLimiter, login);
+router.post('/login', loginLimiter, validate(loginSchema), login);
 router.get('/me', authenticate, me);
-router.post('/change-password',authenticate,changePassword);
-router.post('/request-password-reset',requestPasswordReset);
-router.post('/reset-password',resetPassword);
+router.post('/change-password', authenticate, validate(changePasswordSchema), changePassword);
+router.post('/request-password-reset', validate(requestResetSchema), requestPasswordReset);
+router.post('/reset-password', validate(resetPasswordSchema), resetPassword);
 export default router;

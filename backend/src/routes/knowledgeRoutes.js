@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import {
   createKnowledgeDocument,
+  updateKnowledgeDocument,
+  deleteKnowledgeDocument,
   getKnowledgeChunks,
   getKnowledgeDocument,
   listKnowledgeDocuments,
@@ -14,6 +16,8 @@ import {
   getLatestRagasEvaluation,
 } from '../controllers/knowledgeController.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { knowledgeQuerySchema } from '../validation/schemas.js';
 
 const router = Router();
 router.use(authenticate);
@@ -22,21 +26,19 @@ router.use(authenticate);
 router.post('/documents', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'), createKnowledgeDocument);
 router.get('/documents', listKnowledgeDocuments);
 router.get('/documents/:documentId', getKnowledgeDocument);
+router.patch('/documents/:documentId', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'), updateKnowledgeDocument);
+router.delete('/documents/:documentId', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'), deleteKnowledgeDocument);
 router.post('/documents/:documentId/reindex', authorize('MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'), reindexKnowledgeDocument);
 router.get('/chunks/:documentId', getKnowledgeChunks);
-router.post('/query', queryKnowledge);
+router.post('/query', validate(knowledgeQuerySchema), queryKnowledge);
 
-// Feature 1: Neo4j Graph Database
+// Experimental Property Graph endpoints (embedded prototype; live Neo4j driver not verified)
 router.get('/graph/stats', getGraphStats);
-
-// Feature 2: Automated Entity & Relationship Extraction
 router.post('/graph/extract', extractGraphEntities);
-
-// Feature 3: Multi-Hop Graph Traversal
 router.post('/graph/query', queryMultiHopGraph);
 router.post('/graph/bootstrap', authorize('MAIN_ADMIN', 'FACILITY_MANAGER'), bootstrapGraphFromCrm);
 
-// Feature 4: RAGAS Evaluation Framework
+// Custom SafeHome JS Heuristic Evaluation endpoints (not official Python `ragas` library)
 router.post('/evaluation/ragas', authorize('MAIN_ADMIN', 'FACILITY_MANAGER'), runRagasEvaluation);
 router.get('/evaluation/latest', getLatestRagasEvaluation);
 

@@ -11,7 +11,8 @@ export const ok = (res, data, meta) => res.status(200).json({ success: true, dat
 export const created = (res, data) => res.status(201).json({ success: true, data });
 
 export function requireFields(body, fields) {
-  const missing = fields.filter((field) => body[field] === undefined || body[field] === null || String(body[field]).trim() === '');
+  const source = body && typeof body === 'object' ? body : {};
+  const missing = fields.filter((field) => source[field] === undefined || source[field] === null || String(source[field]).trim() === '');
   if (missing.length) throw new AppError(400, `Missing required fields: ${missing.join(', ')}`, { missing });
 }
 

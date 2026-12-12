@@ -1,11 +1,11 @@
 /**
- * RAGAS (Retrieval-Augmented Generation Assessment) Evaluator
- * Implements the 4 standard quantitative metrics:
- * 1. Faithfulness (Factuality / Hallucination-free ratio)
- * 2. Answer Relevance (Alignment with user prompt)
- * 3. Context Precision (Signal-to-noise ranking quality)
- * 4. Context Recall (Ground truth coverage ratio)
- * + RAGAS Composite Harmonic Mean
+ * Custom SafeHome Heuristic RAG Quality Evaluator (NOT the official Python `ragas` library)
+ * Measures custom lexical-overlap heuristics (and optional opt-in LLM claim checks) for:
+ * 1. Heuristic Faithfulness
+ * 2. Heuristic Answer Relevance
+ * 3. Heuristic Context Precision
+ * 4. Heuristic Context Recall
+ * + Custom Harmonic Composite Score
  */
 
 import { callClaudeJson } from '../claudeClient.js';
@@ -38,19 +38,18 @@ function wordOverlapRatio(source, target) {
   return overlap / Math.min(sourceWords.size, targetWords.size);
 }
 
-export class RagasEvaluator {
+export class CustomHeuristicEvaluator {
   /**
-   * 1. Calculate Faithfulness
-   * Measures if statements in the answer are supported by the context.
+   * 1. Calculate Heuristic Faithfulness (opt-in LLM judge when useLlmJudge=true)
+   * Measures if statements in the answer overlap lexical claims in the context.
    */
-  async calculateFaithfulness({ answer, contexts }) {
+  async calculateFaithfulness({ answer, contexts, useLlmJudge = false }) {
     if (!answer || contexts.length === 0) return 0;
     const combinedContext = Array.isArray(contexts) ? contexts.join(' ') : contexts;
     const answerSentences = extractSentences(answer);
     if (answerSentences.length === 0) return 1.0;
 
-    // Use Claude for high-precision semantic entailment if available
-    if (process.env.ANTHROPIC_API_KEY) {
+    if (useLlmJudge && process.env.ANTHROPIC_API_KEY) {
       const prompt = `
 Analyze whether each claim in the Answer is factually supported by the Context.
 Context: "${combinedContext}"
@@ -69,7 +68,6 @@ Output Schema:
       return Math.max(0, Math.min(1, Number(res?.faithfulnessScore ?? fallback.faithfulnessScore)));
     }
 
-    // Heuristic deterministic NLI fallback
     return this.heuristicFaithfulness(answerSentences, combinedContext).faithfulnessScore;
   }
 
@@ -233,6 +231,9 @@ Output Schema: { "relevanceScore": number (0.0 to 1.0), "reasoning": "string" }
     };
 
     return {
+      evaluationFramework: 'SafeHome-Custom-JS-Heuristic-v1',
+      isOfficialRagasLibrary: false,
+      note: 'Custom JavaScript heuristic evaluator (word-overlap); NOT the official Python `ragas` library.',
       evaluatedAt: new Date().toISOString(),
       durationMs: Date.now() - startTime,
       totalTestCases: count,
@@ -243,4 +244,7 @@ Output Schema: { "relevanceScore": number (0.0 to 1.0), "reasoning": "string" }
   }
 }
 
-export const ragasEvaluator = new RagasEvaluator();
+export const customHeuristicEvaluator = new CustomHeuristicEvaluator();
+// Backwards-compatible aliases (marked explicitly as custom JS heuristics in output).
+export const RagasEvaluator = CustomHeuristicEvaluator;
+export const ragasEvaluator = customHeuristicEvaluator;

@@ -31,4 +31,8 @@ const schema = new mongoose.Schema({
   },
 }, { timestamps: true, versionKey: false });
 
+// Database-level atomic uniqueness preventing concurrent cross-bill paymentId or orderId reuse.
+schema.index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } });
+schema.index({ orderId: 1 }, { unique: true, partialFilterExpression: { orderId: { $type: 'string' } } });
+
 export default mongoose.model('Bill', schema);

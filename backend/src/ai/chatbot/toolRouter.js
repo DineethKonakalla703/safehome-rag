@@ -23,7 +23,10 @@ export async function routeTool({ intent, entities, user }) {
     if (!ticket) throw new Error('Ticket was not found in your access scope.');
     return intent === 'RECOMMEND_TECHNICIAN' ? recommendTechnicians(ticket) : predictSlaRisk(ticket);
   }
-  if (intent === 'QUERY_KNOWLEDGE') { const retrieved = await retrieveKnowledge(entities.question); return generateGroundedAnswer(entities.question, retrieved, await buildGraphContext(user, entities)); }
+  if (intent === 'QUERY_KNOWLEDGE') {
+    const retrieved = await retrieveKnowledge(entities.question, 6, { user });
+    return generateGroundedAnswer(entities.question, retrieved, await buildGraphContext(user, entities));
+  }
   if (intent === 'SHOW_REPORT_SUMMARY') { const [tickets, open, highRisk] = await Promise.all([Ticket.countDocuments(ticketScope(user)), Ticket.countDocuments({ ...ticketScope(user), status: { $nin: ['Resolved', 'Closed'] } }), Ticket.countDocuments({ ...ticketScope(user), safetyRisk: true })]); return { tickets, open, highRisk }; }
   if (intent === 'SHOW_SLA_RISK_TICKETS') return Ticket.find({ ...ticketScope(user), 'slaPrediction.riskLevel': { $in: ['High','Critical'] } }).sort({ createdAt:-1 }).lean();
   if (intent === 'SHOW_INCIDENTS') return Incident.find(user.role==='BLOCK_SUB_ADMIN'?{blockId:user.blockId}:{communityId:user.communityId}).sort({detectedAt:-1}).lean();

@@ -10,6 +10,7 @@ const SECTIONS = [
   {
     title: 'Home & money',
     items: [
+      { href: '/residents', icon: 'users', label: 'Residents directory', sub: 'Directory and resident onboarding', roles: ['MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER', 'RESIDENT'] },
       { href: '/bills', icon: 'credit-card', label: 'Bills & dues', sub: 'Maintenance and repair bills', roles: ['RESIDENT', 'MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'] },
       { href: '/accounts', icon: 'pie-chart', label: 'Society accounts', sub: 'Income, expenses and balance', roles: ['MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER', 'RESIDENT'] },
       { href: '/move', icon: 'truck', label: 'Move in / out', sub: 'Schedule and approvals', roles: ['RESIDENT', 'MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'SECURITY'] },

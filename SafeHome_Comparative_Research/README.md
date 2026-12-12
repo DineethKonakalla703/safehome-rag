@@ -1,6 +1,8 @@
-# SafeHome-RAG — Comparative Research Package
+# SafeHome-RAG — Comparative Research Package (Historical Prototype & Experimental Benchmark)
 
-This package benchmarks SafeHome-RAG against existing applications and published RAG/GraphRAG research systems.
+> **Status Notice:** This folder preserves historical offline comparative prototype experiments (`dataset/`, `experiments/`, `results/`, `charts/fig1-fig3`) recorded prior to the production upgrade to 384-d `Xenova/all-MiniLM-L6-v2` dense retrieval. The query-conditioned graph prototype here is explicitly an **experimental optimistic upper bound**, not the deployed production CRM path. For current verified production benchmarks (120-query MiniLM RAG, 60-case mocked agent evaluation, and bounded live Claude verification), see [`docs/RAG_EVALUATION_REPORT.md`](../docs/RAG_EVALUATION_REPORT.md) and [`docs/AGENT_EVALUATION_AND_LIVE_PLAN.md`](../docs/AGENT_EVALUATION_AND_LIVE_PLAN.md).
+
+This package benchmarks legacy SafeHome-RAG retrieval prototypes against published RAG/GraphRAG research systems.
 
 **Headline finding:** SafeHome's current retriever did **not** outperform keyword search or BM25 (differences not significant after correction). It was significantly worse than a dense MiniLM Vector RAG baseline. A query-conditioned graph prototype solved multi-hop questions, but that result is an optimistic upper bound. Details are in `RESULTS_AND_DISCUSSION.md`.
 

@@ -1,13 +1,12 @@
 /**
- * RAGAS Benchmark Runner
- * Houses a standardized golden dataset for residential community operations
- * and runs automated RAGAS evaluation benchmarks.
+ * Custom Heuristic RAG Quality Benchmark Runner
+ * Runs SafeHome's internal JavaScript lexical heuristic evaluator (not official Python `ragas`).
  */
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ragasEvaluator } from './ragasEvaluator.js';
+import { customHeuristicEvaluator } from './ragasEvaluator.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,11 +57,11 @@ export const GOLDEN_RAG_DATASET = [
 
 export async function runRagasBenchmark(customTestCases = null) {
   const testCases = customTestCases || GOLDEN_RAG_DATASET;
-  const report = await ragasEvaluator.evaluateBatch(testCases);
+  const report = await customHeuristicEvaluator.evaluateBatch(testCases);
 
   // Save report to disk
   try {
-    const outputPath = path.resolve(__dirname, 'ragas_benchmark_results.json');
+    const outputPath = path.resolve(__dirname, 'heuristic_benchmark_results.json');
     await fs.writeFile(outputPath, JSON.stringify(report, null, 2), 'utf-8');
     report.savedPath = outputPath;
   } catch (err) {

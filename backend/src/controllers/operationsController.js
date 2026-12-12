@@ -15,6 +15,7 @@ async function updateAndAudit({ Model, filter, update, action, entityType, entit
 }
 
 import { notifyVisitorEvent } from '../services/notificationService.js';
+import { escapeRegExp } from '../services/amenityBookingService.js';
 
 const visitorScope = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId' });
 
@@ -51,8 +52,10 @@ export const checkInVisitor = asyncHandler(async (req, res) => {
 });
 
 export const verifyGatePass = asyncHandler(async (req, res) => {
-  const query = (req.query.passCode || req.query.code || req.params.code || '').trim();
+  const query = String(req.query.passCode || req.query.code || req.params.code || '').trim();
   if (!query) throw new AppError(400, 'Gate pass code or visitor phone is required.');
+  if (query.length > 64) throw new AppError(400, 'Gate pass query exceeds maximum allowed length.');
+  const escapedQuery = escapeRegExp(query);
   const queryUpper = query.toUpperCase();
   const withPrefix = queryUpper.startsWith('GP-') ? queryUpper : `GP-${queryUpper}`;
   const visitor = await Visitor.findOne({
@@ -60,8 +63,8 @@ export const verifyGatePass = asyncHandler(async (req, res) => {
       { passCode: queryUpper },
       { passCode: withPrefix },
       { passCode: query },
-      { passCode: new RegExp(`^${query}$`, 'i') },
-      { passCode: new RegExp(`^GP-${query}$`, 'i') },
+      { passCode: new RegExp(`^${escapedQuery}$`, 'i') },
+      { passCode: new RegExp(`^GP-${escapedQuery}$`, 'i') },
       { visitorId: queryUpper },
       { visitorId: query },
       { phone: query },

@@ -1,0 +1,386 @@
+[
+  {
+    "documentId": "SYN_DOC_01",
+    "title": "Main Riser Valves & Booster Pump Operations",
+    "type": "SOP",
+    "category": "Plumbing",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_01_C0",
+        "content": "Main Water Riser Isolation Protocol: Each residential tower houses color-coded isolation gate valves inside the ground-floor wet utility shaft. Blue-handled wheel valves control the domestic drinking water risers, whereas yellow-handled valves control the treated flushing risers. For an emergency vertical stack shutdown in Block A or Block B, plumbers must tag the floor valve first before closing the basement manifold isolation valve."
+      },
+      {
+        "chunkId": "SYN_DOC_01_C1",
+        "content": "Hydro-Pneumatic Booster Pump Reset Procedure: When domestic water pressure drops below 2.1 bar due to a VFDsensor trip on Pump-2, technicians must verify sump water level above the low-float cutoff before pressing the panel reset button. Pressure relief valves (PRV) on floors 1 through 4 are calibrated to 3.5 bar and must never be bypassed during peak morning demand."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_02",
+    "title": "Apartment Water Leak & Ceiling Seepage SOP",
+    "type": "SOP",
+    "category": "Plumbing",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_02_C0",
+        "content": "Immediate Indoor Water Leak Containment: Residents experiencing an active pipe burst or washing-machine hose failure must close the chrome quarter-turn angle cock beneath the sink or utility tap immediately. If water drips near wall sockets or distribution boards, turn off the apartment main MCB breaker before mopping standing water and alert the 24x7 facility desk."
+      },
+      {
+        "chunkId": "SYN_DOC_02_C1",
+        "content": "Inter-Apartment Ceiling Seepage Inspection Protocol: Damp patches on a lower apartment bathroom ceiling require a non-invasive pinless moisture meter scan in the flat directly above. If moisture readings exceed 22 percent around the floor trap or tile joints, the upper flat owner must permit epoxy grouting or sunken slab waterproofing within seven working days under society maintenance bylaws."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_03",
+    "title": "Sump Pump & Overhead Water Tank Hygiene Schedule",
+    "type": "Maintenance",
+    "category": "Plumbing",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_03_C0",
+        "content": "Overhead Tank Cleaning & Chlorination Policy: Domestic overhead tanks and underground raw-water sumps are scrubbed, jet-washed, and UV-sanitized twice yearly in April and October by certified vendors. Post-cleaning water samples are tested for residual free chlorine (0.2 to 0.5 ppm) and total dissolved solids before supply resumes, with 48-hour advance notice posted to all blocks."
+      },
+      {
+        "chunkId": "SYN_DOC_03_C1",
+        "content": "Basement Sump Float-Switch & Storm Drain Clearing: Submersible cellar sump pumps in Parking Level B2 use dual mercury-free float switches wired to the guardhouse hooter panel. During monsoon alerts, maintenance technicians inspect inlet strainer baskets daily and clear silt from perimeter storm-water catch basins to avoid cellar flooding."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_04",
+    "title": "Electrical Panel, RCCB Tripping & Lockout Rules",
+    "type": "SOP",
+    "category": "Electrical",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_04_C0",
+        "content": "Apartment RCCB / ELCB Tripping Troubleshooting: Frequent tripping of the 30mA residual current circuit breaker indicates an earth leakage fault from a wet appliance such as a geyser, iron box, or microwave. Switch off all 16A power sockets, reset the RCCB toggle upward, and reconnect appliances one at a time to identify the faulty heater element before logging an electrician ticket."
+      },
+      {
+        "chunkId": "SYN_DOC_04_C1",
+        "content": "LT Meter Room Lockout/Tagout (LOTO) & Thermography: Only licensed wiremen holding a valid Supervisor Permit may enter main LT electrical rooms wearing insulated Class-0 gloves and arc-rated face shields. Before tightening busbar lugs or replacing HRC fuses, technicians must lock the isolator handle and affix a red personal LOTO tag. Infrared thermography scans run every six months."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_05",
+    "title": "DG Backup Power & Automatic Transfer Switch Policy",
+    "type": "Policy",
+    "category": "Electrical",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_05_C0",
+        "content": "Diesel Generator (DG) Backup Changeover & Load Cap: Following a grid utility outage, the Automatic Mains Failure panel starts the standby DG set and restores emergency backup power within 15 seconds. Residential apartments receive up to 1.5 kVA lighting backup; air conditioners, geysers, and induction stoves automatically trip on overload via smart dual-source meters."
+      },
+      {
+        "chunkId": "SYN_DOC_05_C1",
+        "content": "DG Acoustic Testing & Fuel Reserve Policy: Weekly no-load test runs of the acoustic canopy generators occur every Wednesday between 11:00 AM and 11:20 AM so daytime noise disturbance stays minimal. The estate office maintains a minimum 1,200-liter diesel reserve buffer in the day tank and logs cranking battery voltage weekly."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_06",
+    "title": "EV Charging Installation & Common Bay Policy",
+    "type": "Policy",
+    "category": "Electrical",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_06_C0",
+        "content": "Private Basement EV Charger Installation NOC Rules: Residents requesting a 3.3 kW or 7.4 kW electric vehicle slow charger at an owned parking bay must apply for an Estate Management Committee NOC. Wiring must draw directly from the owner's apartment DB meter via 4 sq mm armored FRLS copper cable protected by a Type-A RCBO mounted inside a lockable polycarbonate box."
+      },
+      {
+        "chunkId": "SYN_DOC_06_C1",
+        "content": "Shared Visitor EV Charging Bay Tariffs & Timeouts: Two shared 11 kW AC charging pedestals located near Visitor Slot V-01 operate via RFID resident wallet billing at ₹11 per kWh. Vehicles left plugged in more than 45 minutes after reaching 100 percent charge incur a ₹50 per hour idle occupancy penalty to keep bays available."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_07",
+    "title": "Elevator Rescue & Photocell Maintenance Guide",
+    "type": "SOP",
+    "category": "Lift",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_07_C0",
+        "content": "Elevator Entrapment & ARD Rescue SOP: If a passenger lift stops between landings during a power glitch, the Automatic Rescue Device (ARD) lowers the cabin to the nearest floor and opens the door within 40 seconds. If the cabin remains stalled, trapped passengers must press the yellow intercom button to reach the security desk and must never attempt to pry landing doors apart."
+      },
+      {
+        "chunkId": "SYN_DOC_07_C1",
+        "content": "Lift Door Infrared Curtain & Pit Cleanliness Guidelines: Repeated elevator door re-openings without obstruction are usually caused by dust buildup or misalignment on the infrared 2D door safety curtain. Guards should wipe the optical strip with a dry microfiber cloth and escalate persistent fault codes to the OEM Annual Maintenance Contractor within 30 minutes."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_08",
+    "title": "Fire Safety, Sprinkler System & Gas Leak Evacuation",
+    "type": "Safety",
+    "category": "FireSafety",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_08_C0",
+        "content": "Fire Hydrant Pressure & Quarterly Evacuation Drill Rules: Corridor fire hose reels and wet riser systems remain pressurized continuously at 5.5 bar by the jockey pump. Corridor glass sprinkler bulbs burst at 68 degrees Celsius; hanging laundry hangers, balloons, or decorative lights from sprinkler heads is strictly prohibited and carries a ₹2,000 safety fine. Mock drills occur every quarter."
+      },
+      {
+        "chunkId": "SYN_DOC_08_C1",
+        "content": "Piped Gas Leak & Smoke Alarm Response Protocol: Upon smelling mercaptan gas odor inside an apartment, do NOT toggle electrical light switches, fans, or mobile doorbells. Extinguish open flames immediately, shut the brass quarter-turn gas isolation valve by the balcony utility entry, open windows for cross ventilation, and evacuate via the staircase rather than the elevator."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_09",
+    "title": "Split AC Condensate Drain & Outdoor Unit Policy",
+    "type": "Maintenance",
+    "category": "HVAC",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_09_C0",
+        "content": "Air Conditioner Condensate Drain Water Drips: Indoor split AC units dripping water down interior bedroom walls typically suffer from algae slime clogging the 20mm PVC condensate drain tray line. Maintenance technicians flush the line using low-pressure nitrogen or wet-dry vacuum suction and place anti-algae condensate tablets inside the drain pan every summer."
+      },
+      {
+        "chunkId": "SYN_DOC_09_C1",
+        "content": "Exterior Condenser Bracket & Facade Uniformity Bylaw: Split AC outdoor condenser units may only be installed on the designated ventilated ODU service ledge behind louvers, mounted on neoprene anti-vibration rubber pads. Punching structural shear walls or suspending condensers from exterior painted facades is banned to prevent concrete spalling and water staining."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_10",
+    "title": "Visitor Gate Pass, Parcel & Heavy Delivery SOP",
+    "type": "Security",
+    "category": "Security",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_10_C0",
+        "content": "Pre-Approved Visitor OTP Gate Pass Validity Rules: Residents can issue 6-digit pre-approved visitor gate passes prefixed with GP- through the portal or mobile app. Standard day passes expire 12 hours after the scheduled arrival slot, whereas late-night guest entries between 11:00 PM and 5:30 AM require live resident intercom or app verification even if a pass was pre-issued."
+      },
+      {
+        "chunkId": "SYN_DOC_10_C1",
+        "content": "Heavy Furniture Delivery & Service Lift Padding Rules: Vendors transporting wardrobes, sofas, or refrigerators exceeding 40 kg may only use the designated heavy service lift between 8:30 AM and 7:30 PM. Gate security collects a temporary ₹2,000 refundable common-area caution slip and ensures protective vinyl cabin blankets remain attached throughout transit."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_11",
+    "title": "Parking RFID Stickers, Guest Bays & Fire Lane Rules",
+    "type": "Policy",
+    "category": "Parking",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_11_C0",
+        "content": "Basement RFID Windscreen Tag & Visitor Parking Cap: Every permanent resident vehicle must display a boom-barrier UHF RFID windshield sticker linked to an allotted basement slot. Marked visitor parking bays near the clubhouse permit stays up to 4 hours free of charge; overnight visitor parking beyond midnight requires security desk endorsement and incurs a ₹150 night fee."
+      },
+      {
+        "chunkId": "SYN_DOC_11_C1",
+        "content": "Zero-Tolerance Fire Tender Driveway Clamping Rule: Surface podium driveways marked with red diagonal hazard stripes form the mandatory 6-meter fire tender turning corridor. Any resident car, two-wheeler, or delivery van parked inside red fire zones for more than 10 minutes is wheel-clamped by security and incurs a ₹1,000 release penalty."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_12",
+    "title": "Clubhouse Pool, Gym & Sports Court Guidelines",
+    "type": "Policy",
+    "category": "Amenities",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_12_C0",
+        "content": "Swimming Pool Filtration Hours & Swimwear Policy: The clubhouse swimming pool operates from 6:00 AM to 10:00 AM and 4:00 PM to 9:00 PM with a certified lifeguard on deck. Chlorine pH is logged every four hours (target 7.2 to 7.6). Only nylon or lycra swimwear is permitted; cotton t-shirts, street shorts, and poolside glassware are barred, and children under 10 require adult supervision."
+      },
+      {
+        "chunkId": "SYN_DOC_12_C1",
+        "content": "Badminton & Tennis Court Booking Quota & Cancellations: Resident apartments may reserve one 60-minute court slot per day up to 5 days in advance through the amenity booking portal. Non-marking gum-sole shoes are mandatory on wooden badminton floors. Bookings cancelled less than 2 hours before start forfeit 100 percent of the ₹200 court slot fee."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_13",
+    "title": "Community Banquet Hall Booking & Acoustic Bylaws",
+    "type": "Policy",
+    "category": "Amenities",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_13_C0",
+        "content": "Banquet Hall Deposit, Rental & Catering Cleanliness: The air-conditioned Community Banquet Hall accommodates 120 guests at ₹1,000 base booking charge plus a ₹5,000 refundable housekeeping deposit. Event organizers must ensure caterers bag all wet food waste inside sealed heavy-duty drums by 11:00 PM and keep corridor emergency exits unobstructed."
+      },
+      {
+        "chunkId": "SYN_DOC_13_C1",
+        "content": "Outdoor Lawn Loudspeaker & Quiet Hours Bylaw: Amplified music, DJ speakers, and microphone announcements in terrace lawns or banquet venues must shut down strictly at 10:00 PM in compliance with municipal ambient noise norms. Ambient acoustic levels outside the hall doors may not exceed 55 dB after 9:00 PM."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_14",
+    "title": "Monthly Maintenance Billing, Late Fees & GST Rules",
+    "type": "Policy",
+    "category": "Billing",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_14_C0",
+        "content": "CAM Billing Cycle, Grace Window & Late Payment Penalty: Monthly Common Area Maintenance (CAM) invoices are generated on the 1st of every calendar month with a due date on the 10th. Overdue balances settled after the 10-day grace period attract 18 percent per annum simple daily late interest calculated on the unpaid principal."
+      },
+      {
+        "chunkId": "SYN_DOC_14_C1",
+        "content": "GST Tax Invoice & Verified Gateway Settlement Rules: Property management repair bills and CAM charges above statutory exemption thresholds include 18 percent GST (9 percent CGST plus 9 percent SGST under SAC code 9995). Official receipts and GST invoices are issued automatically after gateway webhook signature verification, never via unverified manual cash claims by residents."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_15",
+    "title": "Society vs Owner Maintenance Responsibility Matrix",
+    "type": "Policy",
+    "category": "Billing",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_15_C0",
+        "content": "Common Infrastructure Covered Under Society CAM: Repairs to main vertical water risers, external weatherproof facade plaster, common lobby LED fixtures, terrace waterproofing membranes, lift machinery, and subterranean sewage chambers are funded centrally by the society sinking and CAM corpus at zero additional flat fee."
+      },
+      {
+        "chunkId": "SYN_DOC_15_C1",
+        "content": "Internal Apartment Fixtures Billed to Resident: Replacement of tap cartridges, flush-tank syphons, bottle traps, kitchen sink mixers, modular electrical switches, fan capacitors, and door locks inside private apartment boundaries are homeowner responsibilities. Society handymen perform internal repairs on a fixed labor rate card plus actual spares billed."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_16",
+    "title": "Flat Renovation Hours, Structural Safety & Debris Rules",
+    "type": "Policy",
+    "category": "Renovation",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_16_C0",
+        "content": "Interior Work Timings & Structural Alteration Ban: Percussive drilling, tile chiseling, and carpentry hammering are allowed strictly Monday through Saturday from 9:00 AM to 6:00 PM, with a mandatory quiet afternoon recess between 1:30 PM and 3:00 PM. Zero noisy civil work is allowed on Sundays or gazetted holidays, and cutting load-bearing RCC columns or beams is illegal."
+      },
+      {
+        "chunkId": "SYN_DOC_16_C1",
+        "content": "Renovation Debris Disposal & Caution Deposit Process: Residents starting modular kitchen or tiling retrofits must lodge a ₹15,000 refundable renovation caution deposit with the Estate Manager. Marble dust, broken tiles, and gypsum board offcuts must be bagged and carted down via the service lift before 5:00 PM to Debris Yard C—dumping rubble inside floor garbage chutes incurs a ₹5,000 fine."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_17",
+    "title": "Three-Stream Waste Segregation & E-Waste Drop Policy",
+    "type": "Policy",
+    "category": "Housekeeping",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_17_C0",
+        "content": "Color-Coded Household Waste Segregation Collection: Housekeeping carts collect door-to-door garbage between 7:30 AM and 10:00 AM daily across three segregated streams: Green bins for kitchen wet organic scraps, Blue bins for clean dry paper and plastic recyclables, and Red bags for sanitary or biomedical items such as syringes, diapers, and expired tablets."
+      },
+      {
+        "chunkId": "SYN_DOC_17_C1",
+        "content": "Organic Waste Composter & Monthly E-Waste Bin Rules: All kitchen wet waste is processed in the estate in-vessel organic waste converter using sawdust bulking and bio-enzyme inoculum to avoid leachate odor. Discarded chargers, dead Li-ion batteries, and broken CFL bulbs must never go into blue bins and are deposited in the locked grey E-Waste cage near Gate 2."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_18",
+    "title": "Mosquito Fogging & Pre-Monsoon Pest Control SOP",
+    "type": "Maintenance",
+    "category": "Housekeeping",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_18_C0",
+        "content": "Perimeter Thermal Fogging & Larvicide Schedule: Cold thermal pyrethrum fogging across podium gardens, basement ramps, and STP perimeter drains runs every Thursday between 5:45 PM and 6:45 PM. Residents with asthma or infants are notified 24 hours in advance to keep lower-floor balcony sliding doors closed for 30 minutes during mist dispersion."
+      },
+      {
+        "chunkId": "SYN_DOC_18_C1",
+        "content": "Basement Anti-Termite & Rodent Bait Station Program: Prior to the June monsoon onset, the pest control contractor injects non-repellent termiticide into perimeter basement soil drill holes and replenishes tamper-resistant rodent bait boxes around transformer yards and garbage compactor rooms. Quarterly inspection logs remain archived in the compliance binder."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_19",
+    "title": "Pet Registration, Leash Policy & Lift Etiquette",
+    "type": "Policy",
+    "category": "Community",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_19_C0",
+        "content": "Pet Registration Tag & Leash Compliance Bylaw: All domestic dogs and cats residing in the community must be registered with the society office along with a current annual anti-rabies vaccination certificate. Pets must remain on a fixed short leash (maximum 1.8 meters) across corridors, podium walkways, and lawns, and owners must carry waste-scoop bags at all times."
+      },
+      {
+        "chunkId": "SYN_DOC_19_C1",
+        "content": "Restricted Zones & Elevator Sharing Courtesy for Pets: Pets are strictly barred from entering the clubhouse indoor gym, swimming pool deck, synthetic tennis courts, and the soft-floored children play park. Handlers should prefer the designated service lift during peak school-bus hours (7:30 AM to 8:30 AM) or wait politely if a fellow passenger expresses phobia or allergies."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_20",
+    "title": "Ticket Severity Matrix & Automated SLA Escalation",
+    "type": "SOP",
+    "category": "Operations",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_20_C0",
+        "content": "Maintenance Ticket Severity Tiers & Response Windows: Service desk tickets are triaged into four SLA bands: Critical safety hazards (gas leak, arcing panel, stalled lift, major flooding) carry a 1-hour resolution SLA; High urgency (no power in flat, main bathroom choked) 4 hours; Medium routine faults 24 hours; and Low aesthetic touch-ups 72 hours."
+      },
+      {
+        "chunkId": "SYN_DOC_20_C1",
+        "content": "Automated SLA Breach Warning & Management Escalation: SafeHome's background SLA monitor checks open tickets periodically. At 75 percent elapsed SLA time, an approaching-breach alert notifies the Block Sub-Admin; at 100 percent SLA expiry without resolution, the ticket escalates automatically to L2 Facility Manager and Management Committee visibility."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_21",
+    "title": "Technician Work Order Completion & Photo Proof Rules",
+    "type": "SOP",
+    "category": "Operations",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_21_C0",
+        "content": "Mandatory Repair Photo Proof & Resolution Note Rule: Field technicians cannot mark an assigned work order as Completed unless they upload a clear post-repair photograph (JPEG, PNG, or WebP) and enter a descriptive resolution note of at least 10 characters explaining replaced spares or test checks performed."
+      },
+      {
+        "chunkId": "SYN_DOC_21_C1",
+        "content": "Resident Sign-Off & Ticket Reopen Policy: Once a ticket moves to Resolved status, the resident receives a notification and has 48 hours to verify repair satisfaction or click Reopen if the underlying issue persists. Closed tickets reopened within 7 days for the same fault are flagged as repeat-defect audits and incur zero extra diagnostic visit charges."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_22",
+    "title": "Resident Move-In / Move-Out & Police Verification SOP",
+    "type": "Policy",
+    "category": "Onboarding",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_22_C0",
+        "content": "Advance Move Permit, No-Dues & Shifting Fee Rules: Inbound or outbound tenants and buyers must submit a Move Request in SafeHome at least 72 hours prior to shifting. Approval requires zero overdue CAM ledger balance and a ₹3,000 refundable lift-protection deposit; packers may access service lifts only between 9:00 AM and 6:00 PM on non-festival weekdays."
+      },
+      {
+        "chunkId": "SYN_DOC_22_C1",
+        "content": "Tenant Police Verification & Access Credential Deactivation: Before move-in gate clearance is granted to rental tenants, signed lease agreements and local police verification acknowledgment receipts must be uploaded to the resident profile. Upon tenant move-out, building RFID boom-barrier tags and smart intercom extensions are deactivated within 2 hours of exit sign-off."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_23",
+    "title": "Rooftop Solar, Rainwater & STP Dual-Plumbing Rules",
+    "type": "Engineering",
+    "category": "Sustainability",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_23_C0",
+        "content": "Common Terrace Solar NOC & Wind-Load Requirement: All tower rooftops remain undivided common area property reserved for refuge decks and water tanks. Private grid-tied solar arrays require an RWA General Body NOC, waterproof chemical anchoring without piercing the brick-bat coba screed, and a structural engineer's wind-load certification."
+      },
+      {
+        "chunkId": "SYN_DOC_23_C1",
+        "content": "STP Recycled Water & Cross-Connection Prevention: Treated greywater from the 150 KLD Sewage Treatment Plant is pumped exclusively through purple-coded dual piping into WC cisterns and landscape drip irrigation sprinklers. Connecting purple STP lines into kitchen sink mixers or drinking taps is hazardous and strictly prohibited."
+      }
+    ]
+  },
+  {
+    "documentId": "SYN_DOC_24",
+    "title": "FTTH Fiber Ducts & CCTV Footage Access Policy",
+    "type": "Policy",
+    "category": "ITAndSecurity",
+    "chunks": [
+      {
+        "chunkId": "SYN_DOC_24_C0",
+        "content": "Structured Low-Voltage Shaft Cabling Rule for ISPs: Fiber-to-the-Home broadband technicians must pull patch cords exclusively inside the building's dedicated ELV vertical shaft and concealed apartment conduit. Stapling loose black fiber cables across stairwell railings or drilling exterior window frames for drop cables results in immediate line removal by maintenance."
+      },
+      {
+        "chunkId": "SYN_DOC_24_C1",
+        "content": "CCTV Retention Window & Resident Footage Request SOP: Corridor, lift-lobby, and gate ANPR camera recordings are stored on encrypted NVR arrays for 15 rolling days. Personal browsing of security monitors by residents is disallowed for privacy; official clip exports require an incident ticket endorsed by the RWA Secretary or a formal police station requisition."
+      }
+    ]
+  }
+]

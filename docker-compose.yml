@@ -12,15 +12,6 @@ services:
     volumes:
       - mongo_data:/data/db
 
-  redis:
-    image: redis:7-alpine
-    container_name: safehome-redis
-    restart: always
-    ports:
-      - '6379:6379'
-    volumes:
-      - redis_data:/data
-
   backend:
     build:
       context: ./backend
@@ -32,12 +23,10 @@ services:
     environment:
       - PORT=5000
       - MONGODB_URI=mongodb://mongodb:27017/safehome_rag
-      - REDIS_URL=redis://redis:6379
       - CLIENT_URL=http://localhost,http://localhost:5173
       - NODE_ENV=production
     depends_on:
       - mongodb
-      - redis
     volumes:
       - upload_data:/app/uploads
 
@@ -54,5 +43,4 @@ services:
 
 volumes:
   mongo_data:
-  redis_data:
   upload_data:

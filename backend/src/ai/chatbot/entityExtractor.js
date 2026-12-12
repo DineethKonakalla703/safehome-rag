@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Amenity from '../../models/Amenity.js';
+import { escapeRegExp } from '../../services/amenityBookingService.js';
 
 export const KNOWN_AMENITIES = [
   { amenityId: 'AM001', name: 'Community Hall', charge: 1000 },
@@ -39,7 +40,7 @@ export async function normalizeEntitiesAsync(intent, entities = {}, message = ''
       if (mongoose.connection?.readyState === 1) {
         try {
           if (targetName) {
-            foundAmenity = await Amenity.findOne({ name: new RegExp(targetName, 'i') }).lean();
+            foundAmenity = await Amenity.findOne({ name: new RegExp(escapeRegExp(targetName), 'i') }).lean();
           }
           if (!foundAmenity) {
             foundAmenity = (await Amenity.findOne({ name: /court/i }).lean()) || (await Amenity.findOne({}).lean());

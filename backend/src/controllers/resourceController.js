@@ -11,7 +11,7 @@ function resourceFilter(user, scope) {
   return scopedFilter(user, scope);
 }
 
-export function createResourceController({ Model, idField, prefix, required = [], scope = {}, defaults = {}, sort = { createdAt: -1 } }) {
+export function createResourceController({ Model, idField, prefix, required = [], scope = {}, defaults = {}, sort = { createdAt: -1 }, beforeCreate, onCreated }) {
   return {
     list: asyncHandler(async (req, res) => ok(res, await Model.find(resourceFilter(req.user, scope)).sort(sort).lean())),
     get: asyncHandler(async (req, res) => {
@@ -20,7 +20,7 @@ export function createResourceController({ Model, idField, prefix, required = []
       ok(res, record);
     }),
     create: asyncHandler(async (req, res) => {
-      const body = { ...req.body };
+      let body = { ...req.body };
       if (Model.schema.path('communityId') && Model.modelName !== 'Community') {
         // Main Admin manages every community: honour an explicit communityId, or inherit it from the block.
         if (req.user.role === 'MAIN_ADMIN' && !body.communityId && body.blockId && Model.modelName !== 'Block') {
@@ -39,10 +39,15 @@ export function createResourceController({ Model, idField, prefix, required = []
         if (Model.schema.path(scope.blockField || 'blockId')) body[scope.blockField || 'blockId'] = req.user.blockId;
         if (Model.schema.path('apartmentId')) body.apartmentId = req.user.apartmentId;
       }
-      requireFields(body, required);
+      if (typeof beforeCreate === 'function') {
+        body = await beforeCreate(body, req);
+      } else {
+        requireFields(body, required);
+      }
       const publicId = await nextPublicId(Model, idField, prefix);
       const record = await Model.create({ ...defaults, ...body, [idField]: publicId, createdBy: body.createdBy || req.user.userId, uploadedBy: body.uploadedBy || req.user.userId, lastUpdatedBy: body.lastUpdatedBy || req.user.userId });
       await writeAudit({ action: `${Model.modelName.toUpperCase()}_CREATED`, entityType: Model.modelName, entityId: publicId, actorId: req.user.userId, message: `${Model.modelName} ${publicId} created.` });
+      if (typeof onCreated === 'function') await onCreated(record, req);
       created(res, record);
     }),
     update: asyncHandler(async (req, res) => {

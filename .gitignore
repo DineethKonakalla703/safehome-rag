@@ -17,3 +17,11 @@ frontend/.env
 .claude/settings.local.json
 mobile/.env
 mobile/.expo/
+
+# Nested standalone sub-repositories (kept local, excluded from canonical monorepo)
+SafeHome-Backend/
+SafeHome-Web/
+SafeHome-Mobile/
+backend/coverage/
+frontend/test-results/
+frontend/playwright-report/

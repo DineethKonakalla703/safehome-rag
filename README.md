@@ -15,12 +15,26 @@ This file contains the current project status, completed features, architecture,
 ## Stack
 
 - React 18, Vite, React Router, Lucide icons, and plain CSS
-- Node.js, Express, MongoDB Atlas, and Mongoose
+- Node.js, Express 5, MongoDB, and Mongoose (36 models, 225 unique mounted routes)
 - JWT authentication and bcrypt password hashing
-- REST APIs with server-side role and record scoping
-- Anthropic Claude SDK with JSON validation and safe deterministic fallbacks
-- Keyword retrieval plus CRM graph context for practical GraphRAG-style answers
+- REST APIs with server-side role, block, and resident scoping
+- Anthropic Claude SDK (`claude-sonnet-4-6`) with Zod/JSON validation and deterministic fallbacks
+- Semantic dense retrieval (`@huggingface/transformers`, `Xenova/all-MiniLM-L6-v2` 384-d, `dense` production default) plus experimental BM25/RRF fusion modes
+- Isolated testing: Node test runner + Supertest + `mongodb-memory-server` (`64` passing backend tests, `66.29%` V8 line coverage) and Playwright Chromium E2E (`7/7` passing)
 - Multer and XLSX for preview-before-confirmation bulk onboarding
+
+## Verified Architecture, Security & Evaluation Metrics
+
+| Domain | Verified Status | Source |
+| --- | --- | --- |
+| **HTTP & API Surface** | **225** unique mounted HTTP routes (**224** `/api/*`: `188` business, `34` AI, `2` health + `1` root `/`) | [`docs/API_AND_AGENT_TOOL_REFERENCE.md`](docs/API_AND_AGENT_TOOL_REFERENCE.md) |
+| **Data Model & RBAC** | **36** Mongoose models (`31` business, `5` AI), **6** RBAC roles, partial unique `Bill.paymentId`/`orderId` indexes | [`docs/SECURITY_AND_PAYMENT_AUDIT.md`](docs/SECURITY_AND_PAYMENT_AUDIT.md) |
+| **Agent Copilot Catalog** | **9** registered Anthropic tools spanning **31** CRM resources, **41** workflow actions, and **9** analytics reports; enforced by server-side expiring `ChatbotConfirmation` HITL gates (`autoApprove` bypass disabled) | [`docs/AGENT_EVALUATION_AND_LIVE_PLAN.md`](docs/AGENT_EVALUATION_AND_LIVE_PLAN.md) |
+| **Backend Tests & Coverage** | **64 / 64** passing (`49` unit + `15` isolated Supertest/`mongodb-memory-server` HTTP integration); **66.29%** statements/lines (`6,509/9,818`), **63.17%** functions, **59.70%** branches via `c8 --all` | [`docs/TESTING_AND_COVERAGE_REPORT.md`](docs/TESTING_AND_COVERAGE_REPORT.md) |
+| **Browser & Mobile Checks** | **7 / 7** Playwright Chromium E2E tests passing against React + Express + isolated MongoDB; React Vite production build clean; Expo SDK 58 ESLint (`0` errors) & web bundler smoke clean *(native Android/iOS runtime not executed)* | [`docs/TESTING_AND_COVERAGE_REPORT.md`](docs/TESTING_AND_COVERAGE_REPORT.md) |
+| **Semantic RAG Benchmark** | **120**-query synthetic domain benchmark (`24` docs, `48` chunks; `40` dev / `80` held-out) using `Xenova/all-MiniLM-L6-v2` (384-d): production default `dense` achieves **99.31% (`0.9931`) Recall@5** and **`0.9611` nDCG@5** across `72` answerable held-out queries (vs `0.5787` / `0.4971` legacy 64-d MD5 hash). At cosine threshold `0.45`, unanswerable false-positive rate is `0%` (`0/12`) with an **`18.06%` (`13/72`) held-out answerable false-refusal rate** (`13.89%` dev) | [`docs/RAG_EVALUATION_REPORT.md`](docs/RAG_EVALUATION_REPORT.md) |
+| **Mocked vs Live Agent Evals** | **Mocked 60-case HTTP/DB harness** (deterministic policy planner, not live Claude reasoning): **59/60 (`0.9833`)** strict task completion, **`0/16`** unauthorized database mutations. **Bounded Live Claude (`claude-sonnet-4-6`, 18 requests, `$0.1764`):** `4` cases completed (`3` strict pass, `1` correctly abstained on manual inspection but missed script regex), and remaining cases (`LC05`–`LC08`, including live multi-step) stopped cleanly by the 18-request budget cap | [`docs/AGENT_EVALUATION_AND_LIVE_PLAN.md`](docs/AGENT_EVALUATION_AND_LIVE_PLAN.md) |
+| **Experimental Modules Scope** | `src/ai/graph/` runs an offline `InMemoryGraph` prototype (no live Neo4j driver/verification) and `src/ai/evaluation/` is a custom JS lexical-overlap heuristic (**not** official Python `ragas`). Do not treat synthetic 24-doc results as large-scale production benchmarks or 4 live Claude cases as live multi-step proof | [`docs/EXPERIMENTAL_MODULES_NOTICE.md`](docs/EXPERIMENTAL_MODULES_NOTICE.md) |
 
 ## Local setup
 
@@ -128,9 +142,10 @@ The AI Copilot knows all of these modules. Examples: "register my new cook Rames
 - Deterministic fallback analysis when Claude is missing, unavailable, or invalid
 - Ranked technician recommendations that never auto-assign
 - SLA breach-risk prediction and collective incident detection
-- Knowledge ingestion, keyword retrieval, CRM graph context, grounded answers, sources and safety warnings
-- Permission-controlled CRM chatbot with confirmations and audit events
+- Semantic RAG pipeline using `@huggingface/transformers` (`Xenova/all-MiniLM-L6-v2`, 384-dimensional embeddings), authorization scoping before ranking, grounded answers, citations, and safety warnings
+- Permission-controlled CRM chatbot & Claude agent copilot (9 registered tools covering 31 resources, 41 actions, 9 reports) with atomic server-side expiring HITL confirmations (`ChatbotConfirmation`), PII redaction, and prompt-injection framing
 - Two-step Excel onboarding: validated preview followed by explicit Main Admin confirmation
-- Provider, model, confidence, fallback, human-review and audit governance fields
+- Isolated automated testing via Node test runner, Supertest, `mongodb-memory-server`, and `c8` coverage
+- Note: Included property-graph (`src/ai/graph/`) and JS heuristic evaluation (`src/ai/evaluation/`) modules are experimental/internal prototypes (offline embedded graph & lexical overlap heuristics, not live Neo4j traversal or the official Python `ragas` library)
 
 See [backend/README.md](backend/README.md), [docs/PHASE_2_AI_LAYER.md](docs/PHASE_2_AI_LAYER.md), and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
