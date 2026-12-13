@@ -4,18 +4,24 @@ import { AppError, asyncHandler, created, nextPublicId, ok, requireFields } from
 import { scopedFilter } from '../middleware/auth.js';
 import { writeAudit } from '../utils/audit.js';
 
-function resourceFilter(user, scope) {
+function resourceFilter(user, scope, hasCommunityField = true) {
   if (scope.unrestrictedRead) return {};
   if (scope.residentUsesBlock && user.role === 'RESIDENT') return { [scope.blockField || 'blockId']: user.blockId };
-  if (scope.includeGlobalRecords && ['RESIDENT', 'BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) return { $or: [{ [scope.blockField || 'blockId']: user.blockId }, { [scope.blockField || 'blockId']: null }] };
-  return scopedFilter(user, scope);
+  if (scope.includeGlobalRecords && ['RESIDENT', 'BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) {
+    return {
+      ...(hasCommunityField && user.communityId ? { communityId: user.communityId } : {}),
+      $or: [{ [scope.blockField || 'blockId']: user.blockId }, { [scope.blockField || 'blockId']: null }],
+    };
+  }
+  return scopedFilter(user, { ...scope, scopeByCommunity: hasCommunityField });
 }
 
 export function createResourceController({ Model, idField, prefix, required = [], scope = {}, defaults = {}, sort = { createdAt: -1 }, beforeCreate, onCreated }) {
+  const hasCommunityField = Boolean(Model.schema.path('communityId') && Model.modelName !== 'Community');
   return {
-    list: asyncHandler(async (req, res) => ok(res, await Model.find(resourceFilter(req.user, scope)).sort(sort).lean())),
+    list: asyncHandler(async (req, res) => ok(res, await Model.find(resourceFilter(req.user, scope, hasCommunityField)).sort(sort).lean())),
     get: asyncHandler(async (req, res) => {
-      const record = await Model.findOne({ [idField]: req.params.id, ...resourceFilter(req.user, scope) }).lean();
+      const record = await Model.findOne({ [idField]: req.params.id, ...resourceFilter(req.user, scope, hasCommunityField) }).lean();
       if (!record) throw new AppError(404, 'Record not found.');
       ok(res, record);
     }),
@@ -53,7 +59,7 @@ export function createResourceController({ Model, idField, prefix, required = []
     update: asyncHandler(async (req, res) => {
       const body = { ...req.body }; delete body[idField];
       if (req.user.role !== 'MAIN_ADMIN') { delete body.communityId; delete body.blockId; delete body.residentId; }
-      const record = await Model.findOneAndUpdate({ [idField]: req.params.id, ...resourceFilter(req.user, scope) }, { ...body, lastUpdatedBy: req.user.userId }, { new: true, runValidators: true });
+      const record = await Model.findOneAndUpdate({ [idField]: req.params.id, ...resourceFilter(req.user, scope, hasCommunityField) }, { ...body, lastUpdatedBy: req.user.userId }, { new: true, runValidators: true });
       if (!record) throw new AppError(404, 'Record not found.');
       await writeAudit({ action: `${Model.modelName.toUpperCase()}_UPDATED`, entityType: Model.modelName, entityId: req.params.id, actorId: req.user.userId, message: `${Model.modelName} ${req.params.id} updated.` });
       ok(res, record);

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { AppError } from '../utils/http.js';
 
 const getRazorpayConfig = () => ({
@@ -9,7 +10,7 @@ const getRazorpayConfig = () => ({
 
 const isProduction = () => process.env.NODE_ENV === 'production';
 
-const hasLiveRazorpayConfig = () => {
+export const hasLiveRazorpayConfig = () => {
   const { keyId, keySecret } = getRazorpayConfig();
   return Boolean(
     keyId &&
@@ -19,10 +20,32 @@ const hasLiveRazorpayConfig = () => {
   );
 };
 
-// Simulation is strictly disallowed in production and can also be disabled explicitly via env.
+export function isIsolatedLocalDatabaseUri() {
+  const activeHost = mongoose.connection?.host || '';
+  if (/^(127\.0\.0\.1|localhost)$/i.test(activeHost)) return true;
+  const activeUri = process.env.TEST_MONGODB_URI || process.env.MONGODB_URI || '';
+  if (!activeUri) return false;
+  if (/mongodb\+srv:/i.test(activeUri)) return false;
+  return /^mongodb:\/\/(127\.0\.0\.1|localhost|mongodb)(:\d+)?(\/|$)/i.test(activeUri);
+}
+
+export function assertSafePaymentStartupConfig() {
+  if (
+    isProduction() &&
+    (String(process.env.PAYMENT_SIMULATION_ENABLED).toLowerCase() === 'true' ||
+      String(process.env.ALLOW_ISOLATED_DEMO_PAYMENTS).toLowerCase() === 'true')
+  ) {
+    throw new Error('Unsafe production configuration: payment simulation flags must not be enabled when NODE_ENV=production.');
+  }
+}
+
+// Simulation is DISABLED by default, disabled in production, disabled when live keys exist,
+// disabled on remote databases, and requires explicit isolated demo flags.
 export const isPaymentSimulationEnabled = () => {
   if (isProduction() || hasLiveRazorpayConfig()) return false;
-  return String(process.env.PAYMENT_SIMULATION_ENABLED ?? 'true').toLowerCase() === 'true';
+  if (String(process.env.PAYMENT_SIMULATION_ENABLED).toLowerCase() !== 'true') return false;
+  if (String(process.env.ALLOW_ISOLATED_DEMO_PAYMENTS).toLowerCase() !== 'true') return false;
+  return isIsolatedLocalDatabaseUri();
 };
 
 // Ephemeral per-process simulation secret when running non-production test/dev checkout without live keys.
@@ -154,6 +177,9 @@ export function verifyPaymentSignature({ orderId, paymentId, signature }) {
   const { keySecret } = getRazorpayConfig();
 
   if (hasLiveRazorpayConfig()) {
+    if (String(orderId).startsWith('order_sim_') || String(paymentId).startsWith('pay_sim_')) {
+      return false;
+    }
     const expected = crypto
       .createHmac('sha256', keySecret)
       .update(`${orderId}|${paymentId}`)

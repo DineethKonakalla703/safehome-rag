@@ -1,0 +1,38 @@
+# Environment & secret files (never copy into container build contexts)
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+mobile/.env
+
+# Dependencies & build caches
+node_modules/
+**/node_modules/
+dist/
+coverage/
+**/coverage/
+.expo/
+**/.expo/
+
+# Logs, dumps, uploads, test artifacts
+*.log
+*.sqlite
+*.bak
+uploads/
+backend/uploads/
+playwright-report/
+test-results/
+
+# Private/personal docs, unrelated research, nested standalone repos
+SafeHome-Backend/
+SafeHome-Web/
+SafeHome-Mobile/
+SafeHome_Comparative_Research/
+deliverables/
+output/
+tmp/
+.git/
+*.pdf
+*.pptx
+*.xlsx

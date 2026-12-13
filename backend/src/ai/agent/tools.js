@@ -1,6 +1,6 @@
 import { ACTIONS, REPORTS, RESOURCES, pageAllowed } from './catalog.js';
 import { INTERNAL_AGENT_TOKEN } from '../../middleware/security.js';
-import { frameUntrustedText, redactPiiText } from '../security/piiRedactor.js';
+import { frameUntrustedText, minimizeCrmRecord, redactPiiText } from '../security/piiRedactor.js';
 
 const resourceKeys = Object.keys(RESOURCES);
 const actionKeys = Object.keys(ACTIONS);
@@ -266,7 +266,7 @@ async function api(ctx, method, path, body) {
 const DROP_FIELDS = new Set([
   '_id', 'password', 'passwordHash', 'passwordResetTokenHash', 'embedding', 'legacyHashEmbedding',
   'attachments', 'aiHistory', 'content', 'phone', 'mobile', 'email', 'emergencyContact',
-  'address', 'homeAddress', 'razorpay_signature', 'signature', 'paymentMethod', 'token', 'jwt', 'secret',
+  'address', 'homeAddress', 'razorpay_signature', 'signature', 'paymentMethod', 'paymentId', 'upiId', 'pan', 'token', 'jwt', 'secret',
 ]);
 const UNTRUSTED_TEXT_FIELDS = new Set(['description', 'completionNote', 'message', 'comment', 'body', 'answer']);
 // API timestamps are UTC ISO strings; the model misreads their date part near midnight, so show them in IST.
@@ -331,7 +331,7 @@ async function queryRecords(ctx, input) {
     matched: filtered.length,
     returned: Math.min(limit, filtered.length),
     breakdown: { status: countBy(filtered, 'status') || countBy(filtered, 'paymentStatus'), severity: countBy(filtered, 'severity'), blockId: countBy(filtered, 'blockId') },
-    records: filtered.slice(0, limit).map((r) => compact(r)),
+    records: filtered.slice(0, limit).map((r) => compact(minimizeCrmRecord(input.resource, r))),
   };
 }
 
@@ -339,7 +339,8 @@ async function getRecord(ctx, input) {
   const resource = RESOURCES[input.resource];
   if (!resource) throw new Error(`Unknown resource ${input.resource}`);
   if (resource.verbs.includes('get')) {
-    const record = await api(ctx, 'GET', `${resource.path}/${encodeURIComponent(input.id)}`);
+    const raw = await api(ctx, 'GET', `${resource.path}/${encodeURIComponent(input.id)}`);
+    const record = minimizeCrmRecord(input.resource, raw);
     const { timeline, comments, ...rest } = record || {};
     return { ...compact(rest), ...(timeline ? { recentTimeline: compact(timeline.slice(-5)) } : {}), ...(comments ? { recentComments: compact(comments.slice(-5)) } : {}) };
   }

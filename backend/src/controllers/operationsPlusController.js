@@ -19,8 +19,11 @@ const notifyEach = async (roles, payload) => { for (const role of roles) await c
 
 // ======================= Move-in / move-out =======================
 const moveFilter = (user) => {
-  if (ADMINS.includes(user.role)) return {};
-  if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) return { blockId: user.blockId };
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
+  if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) {
+    return { communityId: user.communityId || '__none__', blockId: user.blockId };
+  }
   if (user.role === 'RESIDENT') return { residentId: user.userId };
   return { _id: null };
 };

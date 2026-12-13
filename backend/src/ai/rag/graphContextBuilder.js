@@ -3,10 +3,9 @@ import Block from '../../models/Block.js';
 import Technician from '../../models/Technician.js';
 import Ticket from '../../models/Ticket.js';
 import { scopedFilter } from '../../middleware/auth.js';
-import { knowledgeGraphPipeline } from '../graph/knowledgeGraphPipeline.js';
 import { frameUntrustedText, redactForLlm } from '../security/piiRedactor.js';
 
-export async function buildGraphContext(user, { ticketId, question } = {}) {
+export async function buildGraphContext(user, { ticketId } = {}) {
   const ticketFilter = scopedFilter(user, {
     residentField: 'residentId',
     blockField: 'blockId',
@@ -25,15 +24,6 @@ export async function buildGraphContext(user, { ticketId, question } = {}) {
     Technician.find({ technicianId: { $in: technicianIds } }).select('technicianId name skill blockId availability').lean(),
   ]);
 
-  let multiHopGraph = null;
-  if (question) {
-    try {
-      multiHopGraph = await knowledgeGraphPipeline.queryGraphForContext(question, { maxDepth: 2 });
-    } catch (err) {
-      console.warn(`Experimental property-graph traversal note: ${err.message}`);
-    }
-  }
-
   return {
     tickets: tickets.map((item) =>
       redactForLlm({
@@ -51,7 +41,7 @@ export async function buildGraphContext(user, { ticketId, question } = {}) {
     blocks: redactForLlm(blocks),
     apartments: redactForLlm(apartments),
     technicians: redactForLlm(technicians),
-    multiHopGraph: multiHopGraph?.hasGraphContext ? multiHopGraph : null,
-    graphContextString: multiHopGraph?.contextString ? redactForLlm(multiHopGraph.contextString) : '',
+    multiHopGraph: null,
+    graphContextString: '',
   };
 }

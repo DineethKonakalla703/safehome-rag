@@ -41,5 +41,5 @@ export const verifyPaymentSchema = z
 export const knowledgeQuerySchema = z.object({
   question: z.string().trim().min(2, 'Question must be at least 2 characters.').max(1000),
   limit: z.coerce.number().int().min(1).max(20).optional(),
-  mode: z.enum(['hybrid', 'hybrid_weighted', 'rrf', 'semantic', 'dense', 'bm25', 'keyword', 'legacy_hash', 'vector', 'graph']).optional(),
+  mode: z.enum(['hybrid', 'hybrid_weighted', 'rrf', 'semantic', 'dense', 'bm25', 'keyword', 'vector']).optional(),
 });

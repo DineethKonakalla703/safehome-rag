@@ -21,6 +21,7 @@ const schema = new mongoose.Schema({
   generatedAt: { type: Date, default: Date.now },
   orderId: { type: String, default: null },
   paymentId: { type: String, default: null },
+  reconciliationRequired: { type: Boolean, default: false },
   taxInvoiceNumber: { type: String, default: null },
   taxBreakdown: {
     baseAmount: Number,

@@ -9,7 +9,13 @@ const STOPWORDS = new Set([
 
 export const RETRIEVAL_CONFIG = {
   // Selected via dev split benchmark (nDCG@5=0.9827, Recall@5=0.9861, P@1=1.0000, zero weight hyperparameters)
-  defaultMode: process.env.RAG_RETRIEVAL_MODE || 'dense',
+  defaultMode: 'dense',
+  // Candidate retrieval floor keeps candidates inspectable without altering downstream ranking.
+  denseCandidateThreshold: Number(process.env.RAG_CANDIDATE_THRESHOLD || 0.1),
+  // Production answer abstention threshold selected strictly on dev split (max unanswerable dense score = 0.4259 -> 0.45 margin).
+  denseAbstentionThreshold: Number(process.env.RAG_ABSTENTION_THRESHOLD || 0.45),
+  bm25AbstentionThreshold: Number(process.env.RAG_BM25_ABSTENTION_THRESHOLD || 1.2),
+  keywordAbstentionThreshold: Number(process.env.RAG_KEYWORD_ABSTENTION_THRESHOLD || 0.3),
   bm25K1: 1.5,
   bm25B: 0.75,
   hybridBm25Weight: 0.25,
@@ -71,6 +77,47 @@ export function buildKnowledgeScopeFilter(user) {
   ];
 
   return { $and: andClauses };
+}
+
+/**
+ * MongoDB query filter enforcing community, block, and role isolation for WRITE/UPDATE/DELETE operations.
+ * Separates read visibility (community-wide SOPs readable by block admins) from write authority:
+ * BLOCK_SUB_ADMIN can only mutate documents scoped explicitly to their assigned community + block.
+ */
+export function buildKnowledgeWriteScopeFilter(user) {
+  if (!user) return { _id: null };
+  if (user.role === 'MAIN_ADMIN') return {};
+
+  const roleClause = {
+    $or: [
+      { allowedRoles: { $exists: false } },
+      { allowedRoles: { $size: 0 } },
+      { allowedRoles: user.role },
+    ],
+  };
+
+  if (user.role === 'FACILITY_MANAGER') {
+    if (!user.communityId) return { _id: null };
+    return {
+      $and: [
+        { communityId: user.communityId },
+        roleClause,
+      ],
+    };
+  }
+
+  if (user.role === 'BLOCK_SUB_ADMIN') {
+    if (!user.communityId || !user.blockId) return { _id: null };
+    return {
+      $and: [
+        { communityId: user.communityId },
+        { blockId: user.blockId },
+        roleClause,
+      ],
+    };
+  }
+
+  return { _id: null };
 }
 
 /**
@@ -207,10 +254,10 @@ export function rankChunks({
   }
 
   if (normalizedMode === 'legacy_hash' || normalizedMode === 'dense' || normalizedMode === 'semantic' || normalizedMode === 'vector') {
-    const threshold = normalizedMode === 'legacy_hash' ? 0.01 : 0.1;
+    const candidateThreshold = normalizedMode === 'legacy_hash' ? 0.01 : RETRIEVAL_CONFIG.denseCandidateThreshold;
     return scored
       .map((item) => ({ ...item, score: Number(item.denseScore.toFixed(4)) }))
-      .filter((item) => item.score > threshold)
+      .filter((item) => item.score > candidateThreshold)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
   }

@@ -19,9 +19,32 @@ export const authorize = (...roles) => (req, res, next) => {
   next();
 };
 
-export function scopedFilter(user, { residentField = 'residentId', blockField = 'blockId', technicianField = 'technicianId' } = {}) {
-  if (user.role === 'MAIN_ADMIN' || user.role === 'FACILITY_MANAGER' || user.role === 'SECURITY') return {};
-  if (user.role === 'BLOCK_SUB_ADMIN') return { [blockField]: user.blockId };
+export function scopedFilter(
+  user,
+  {
+    residentField = 'residentId',
+    blockField = 'blockId',
+    technicianField = 'technicianId',
+    communityField = 'communityId',
+    scopeByCommunity = true,
+  } = {}
+) {
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') {
+    return scopeByCommunity && communityField ? { [communityField]: user.communityId || '__none__' } : {};
+  }
+  if (user.role === 'SECURITY') {
+    const filter = {};
+    if (scopeByCommunity && communityField) filter[communityField] = user.communityId || '__none__';
+    if (user.blockId && blockField) filter[blockField] = user.blockId;
+    return filter;
+  }
+  if (user.role === 'BLOCK_SUB_ADMIN') {
+    return {
+      ...(scopeByCommunity && communityField && user.communityId ? { [communityField]: user.communityId } : {}),
+      [blockField]: user.blockId || '__none__',
+    };
+  }
   if (user.role === 'RESIDENT') return { [residentField]: user.userId };
   if (user.role === 'TECHNICIAN') return { [technicianField]: user.technicianId || '__none__' };
   return { _id: null };

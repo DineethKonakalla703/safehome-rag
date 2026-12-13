@@ -12,7 +12,7 @@ import {
   hashOperationPayload,
   rejectConfirmation,
 } from '../chatbot/confirmationStore.js';
-import { inspectPromptInjection, redactForLlm } from '../security/piiRedactor.js';
+import { inspectPromptInjection, redactForLlm, redactPiiText } from '../security/piiRedactor.js';
 import { PAGES, catalogText } from './catalog.js';
 import {
   TOOL_DEFINITIONS,
@@ -72,7 +72,7 @@ ${catalogText()}`);
 function dynamicContext(user, context = {}) {
   const pages = (PAGES[user.role] || []).join(', ');
   return [
-    `Signed-in user: ${user.name} (userId ${user.userId}, role ${user.role}${user.blockId ? `, blockId ${user.blockId}` : ''}${user.apartmentId ? `, apartmentId ${user.apartmentId}` : ''}${user.technicianId ? `, technicianId ${user.technicianId}` : ''}, communityId ${user.communityId}).`,
+    `Signed-in account: userId ${user.userId}, role ${user.role}${user.blockId ? `, blockId ${user.blockId}` : ''}${user.apartmentId ? `, apartmentId ${user.apartmentId}` : ''}${user.technicianId ? `, technicianId ${user.technicianId}` : ''}, communityId ${user.communityId}.`,
     `Pages this user can open: ${pages}. Detail pages: /tickets/<ticketId>${['MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'].includes(user.role) ? ', /incidents/<incidentId>' : ''}.`,
     `Current time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'short' })} IST (${new Date().toISOString()}). User is currently on page: ${context.currentPath || 'unknown'}.`,
     context.client === 'mobile' ? 'The user is on the SafeHome MOBILE app. Never use markdown tables or headings; write short paragraphs and simple "- " bullet lists.' : '',
@@ -426,7 +426,8 @@ export async function runAgentTurn({
   }
 
   if (userText) {
-    userContent.push({ type: 'text', text: userText });
+    const llmSafeUserText = redactPiiText(userText);
+    userContent.push({ type: 'text', text: llmSafeUserText });
     session.transcript.push({
       role: 'user',
       text: kind === 'briefing' ? 'Start-of-session briefing' : userText,

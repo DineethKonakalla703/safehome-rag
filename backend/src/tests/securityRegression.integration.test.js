@@ -25,6 +25,8 @@ before(async () => {
 });
 
 beforeEach(async () => {
+  process.env.PAYMENT_SIMULATION_ENABLED = 'true';
+  process.env.ALLOW_ISOLATED_DEMO_PAYMENTS = 'true';
   fx = await seedBaselineFixtures();
   await Bill.create([
     {
@@ -57,6 +59,8 @@ beforeEach(async () => {
 });
 
 after(async () => {
+  delete process.env.PAYMENT_SIMULATION_ENABLED;
+  delete process.env.ALLOW_ISOLATED_DEMO_PAYMENTS;
   if (httpServer) {
     await new Promise((resolve) => httpServer.close(resolve));
   }

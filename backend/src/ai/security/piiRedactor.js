@@ -15,29 +15,77 @@ const SENSITIVE_FIELD_KEYS = new Set([
   'razorpay_signature',
   'apiKey',
   'paymentMethod',
+  'paymentId',
+  'upiId',
+  'pan',
 ]);
 
-const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const INDIAN_PHONE_RE = /(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g;
-const GENERIC_PHONE_RE = /\b\+?\d[\d\s()-]{8,14}\d\b/g;
+// Minimizable personal name fields inside user/resident/visitor/staff payloads
+const PII_NAME_KEYS = new Set(['residentName', 'visitorName', 'ownerName', 'tenantName']);
 
+const DATE_ONLY_OR_ISO_RE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$|^\d{2}[/-]\d{2}[/-]\d{4}$/;
+const JWT_TOKEN_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+const EMAIL_RE = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+const UPI_HANDLE_RE = /\b[a-zA-Z0-9._-]{2,}@(?:okhdfcbank|okicici|okaxis|oksbi|ybl|ibl|axl|paytm|apl|upi|sbi|icici|hdfcbank|kotak|fbl|jupiteraxis)\b/gi;
+const LABELED_PII_RE = /\b(?:home\s*address|address|emergency\s*contact|upi(?:\s*id)?|api[_\s]?key|bearer)\s*[:=]\s*([^\n,;]+)/gi;
+const INDIAN_PHONE_RE = /(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g;
+const INTL_PHONE_RE = /\+\d{1,3}[\s.-]?\(?\d{2,4}\)?[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g;
+const SPACED_PHONE_RE = /(?<!\d)(?:\(\d{3}\)\s*\d{3}[-.\s]\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})(?!\d)/g;
+
+/**
+ * Pattern-based PII redaction for untrusted text.
+ * Preserves date-only strings (e.g. 2026-12-20, 20/12/2026), ISO timestamps, and maintenance IDs
+ * (TK001, APT001, A-101, BILL012). Pattern matching alone is defense-in-depth alongside schema allowlists.
+ */
 export function redactPiiText(input) {
   if (typeof input !== 'string') return input;
+
   return input
+    .replace(JWT_TOKEN_RE, '[REDACTED_TOKEN]')
     .replace(EMAIL_RE, '[REDACTED_EMAIL]')
+    .replace(UPI_HANDLE_RE, '[REDACTED_UPI]')
     .replace(INDIAN_PHONE_RE, '[REDACTED_PHONE]')
-    .replace(GENERIC_PHONE_RE, '[REDACTED_NUMBER]');
+    .replace(INTL_PHONE_RE, (match) => (DATE_ONLY_OR_ISO_RE.test(match.trim()) ? match : '[REDACTED_PHONE]'))
+    .replace(SPACED_PHONE_RE, (match) => (DATE_ONLY_OR_ISO_RE.test(match.trim()) ? match : '[REDACTED_PHONE]'))
+    .replace(LABELED_PII_RE, (full, _val) => {
+      const label = full.split(/[:=]/)[0];
+      return `${label}: [REDACTED]`;
+    });
 }
 
 /**
- * Redacts PII fields and inline phone/email patterns from CRM payloads before sending to external LLMs.
+ * Structured allowlist minimizer for CRM resource records sent to external LLM providers.
+ * Reduces unnecessary personal names, contact details, and financial tokens before model calls.
  */
-export function redactForLlm(value, depth = 0) {
+export function minimizeCrmRecord(resource, record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return record;
+
+  if (['users', 'residents', 'visitors', 'staff'].includes(resource)) {
+    const out = {};
+    const allow = [
+      'userId', 'residentId', 'visitorId', 'staffId', 'role', 'status', 'activationStatus',
+      'communityId', 'blockId', 'apartmentId', 'technicianId', 'purpose', 'passCode',
+      'staffType', 'employment', 'insideNow', 'workingDays', 'shift', 'policeVerified',
+      'scheduledDate', 'entryTime', 'exitTime', 'createdAt',
+    ];
+    for (const k of allow) {
+      if (record[k] !== undefined) out[k] = record[k];
+    }
+    return redactForLlm(out);
+  }
+
+  return redactForLlm(record);
+}
+
+/**
+ * Redacts PII fields and inline patterns from structured CRM payloads before sending to external LLMs.
+ */
+export function redactForLlm(value, depth = 0, parentResource = null) {
   if (depth > 8 || value === null || value === undefined) return value;
   if (typeof value === 'string') return redactPiiText(value);
   if (typeof value !== 'object') return value;
   if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) return value.map((item) => redactForLlm(item, depth + 1));
+  if (Array.isArray(value)) return value.map((item) => redactForLlm(item, depth + 1, parentResource));
 
   const out = {};
   for (const [key, val] of Object.entries(value)) {
@@ -46,8 +94,12 @@ export function redactForLlm(value, depth = 0) {
       out[key] = '[REDACTED]';
       continue;
     }
+    if (PII_NAME_KEYS.has(key)) {
+      out[key] = '[REDACTED_NAME]';
+      continue;
+    }
     if (key === 'embedding' || key === 'legacyHashEmbedding') continue;
-    out[key] = redactForLlm(val, depth + 1);
+    out[key] = redactForLlm(val, depth + 1, parentResource);
   }
   return out;
 }
@@ -62,7 +114,8 @@ const INJECTION_PATTERNS = [
 ];
 
 /**
- * Flags prompt-injection attempts inside untrusted text and wraps content inside explicit delimiters.
+ * Advisory prompt-injection pattern check. Real security boundaries are RBAC middleware,
+ * tool validation, and server-side atomic approval gates—not regex detection.
  */
 export function inspectPromptInjection(text) {
   const str = String(text || '');

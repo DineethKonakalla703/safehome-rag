@@ -8,36 +8,79 @@ import {
   ingestKnowledgeDocument,
 } from '../ai/rag/knowledgeIngestion.js';
 import { retrieveKnowledge } from '../ai/rag/retriever.js';
-import { buildKnowledgeScopeFilter } from '../ai/rag/vectorStore.js';
+import { buildKnowledgeScopeFilter, buildKnowledgeWriteScopeFilter } from '../ai/rag/vectorStore.js';
 import { buildGraphContext } from '../ai/rag/graphContextBuilder.js';
 import { generateGroundedAnswer } from '../ai/rag/answerGenerator.js';
-import { neo4jClient } from '../ai/graph/neo4jClient.js';
-import { extractEntitiesAndRelationships } from '../ai/graph/entityExtractor.js';
-import { knowledgeGraphPipeline } from '../ai/graph/knowledgeGraphPipeline.js';
 import { runRagasBenchmark } from '../ai/evaluation/benchmarkRunner.js';
 import { writeAIAudit } from '../ai/aiAuditLogger.js';
+import Block from '../models/Block.js';
 import { AppError, asyncHandler, created, nextPublicId, ok, requireFields } from '../utils/http.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function resolveDocumentScope(user, body) {
-  const communityId =
-    user.role === 'MAIN_ADMIN' && body.communityId !== undefined
-      ? body.communityId
-      : user.communityId || null;
-  const blockId =
-    user.role === 'BLOCK_SUB_ADMIN'
-      ? user.blockId || null
-      : body.blockId ?? null;
-  const allowedRoles = Array.isArray(body.allowedRoles) ? body.allowedRoles : [];
-  return { communityId, blockId, allowedRoles };
+async function resolveDocumentScope(user, body) {
+  if (user.role === 'MAIN_ADMIN') {
+    return {
+      communityId: body.communityId !== undefined ? body.communityId : user.communityId || null,
+      blockId: body.blockId ?? null,
+      allowedRoles: Array.isArray(body.allowedRoles) ? body.allowedRoles : [],
+    };
+  }
+
+  if (user.role === 'BLOCK_SUB_ADMIN') {
+    if (!user.communityId || !user.blockId) {
+      throw new AppError(403, 'Block Sub-Admin must be assigned to a community and block to publish knowledge documents.');
+    }
+    if (body.communityId !== undefined && body.communityId !== user.communityId) {
+      throw new AppError(403, 'Block Sub-Admin cannot publish documents outside their assigned community.');
+    }
+    if (body.blockId === null || (body.blockId !== undefined && body.blockId !== user.blockId)) {
+      throw new AppError(403, 'Block Sub-Admin can only publish block-scoped documents for their assigned block.');
+    }
+    const requestedRoles = Array.isArray(body.allowedRoles) ? body.allowedRoles : [];
+    if (requestedRoles.length > 0 && !requestedRoles.includes('BLOCK_SUB_ADMIN')) {
+      throw new AppError(403, 'Cannot assign restricted role visibility outside your role.');
+    }
+    return {
+      communityId: user.communityId,
+      blockId: user.blockId,
+      allowedRoles: requestedRoles,
+    };
+  }
+
+  if (user.role === 'FACILITY_MANAGER') {
+    if (!user.communityId) {
+      throw new AppError(403, 'Facility Manager must belong to a community to publish knowledge documents.');
+    }
+    if (body.communityId !== undefined && body.communityId !== user.communityId) {
+      throw new AppError(403, 'Facility Manager cannot publish documents for another community.');
+    }
+    let blockId = body.blockId ?? null;
+    if (blockId) {
+      const targetBlock = await Block.findOne({ blockId, communityId: user.communityId }).lean();
+      if (!targetBlock) {
+        throw new AppError(403, 'Target block does not belong to your assigned community.');
+      }
+    }
+    const requestedRoles = Array.isArray(body.allowedRoles) ? body.allowedRoles : [];
+    if (requestedRoles.length > 0 && !requestedRoles.includes('FACILITY_MANAGER')) {
+      throw new AppError(403, 'Cannot assign restricted role visibility outside your role.');
+    }
+    return {
+      communityId: user.communityId,
+      blockId,
+      allowedRoles: requestedRoles,
+    };
+  }
+
+  throw new AppError(403, 'You do not have permission to create knowledge documents.');
 }
 
 export const createKnowledgeDocument = asyncHandler(async (req, res) => {
   requireFields(req.body, ['title', 'type', 'content']);
   const documentId = await nextPublicId(KnowledgeDocument, 'documentId', 'KDOC');
-  const scope = resolveDocumentScope(req.user, req.body);
+  const scope = await resolveDocumentScope(req.user, req.body);
 
   const record = await KnowledgeDocument.create({
     documentId,
@@ -66,9 +109,36 @@ export const createKnowledgeDocument = asyncHandler(async (req, res) => {
 });
 
 export const updateKnowledgeDocument = asyncHandler(async (req, res) => {
-  const scopeFilter = buildKnowledgeScopeFilter(req.user);
-  const record = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...scopeFilter });
-  if (!record) throw new AppError(404, 'Knowledge document not found.');
+  const writeFilter = buildKnowledgeWriteScopeFilter(req.user);
+  const existingReadable = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...buildKnowledgeScopeFilter(req.user) }).lean();
+  const record = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...writeFilter });
+  if (!record) {
+    if (existingReadable) {
+      throw new AppError(403, 'You do not have write permission to modify community-wide or external knowledge documents.');
+    }
+    throw new AppError(404, 'Knowledge document not found.');
+  }
+
+  if (req.user.role !== 'MAIN_ADMIN') {
+    if (req.body.communityId !== undefined && req.body.communityId !== record.communityId) {
+      throw new AppError(403, 'Only Main Admin can reassign knowledge document communities.');
+    }
+    if (req.body.allowedRoles !== undefined) {
+      throw new AppError(403, 'Only Main Admin can modify knowledge document role restrictions.');
+    }
+    if (req.user.role === 'BLOCK_SUB_ADMIN' && req.body.blockId !== undefined && req.body.blockId !== record.blockId) {
+      throw new AppError(403, 'Block Sub-Admin cannot move or broaden knowledge document block scope.');
+    }
+    if (req.user.role === 'FACILITY_MANAGER' && req.body.blockId !== undefined && req.body.blockId !== record.blockId) {
+      if (req.body.blockId !== null) {
+        const validBlock = await Block.findOne({ blockId: req.body.blockId, communityId: req.user.communityId }).lean();
+        if (!validBlock) {
+          throw new AppError(403, 'Target block does not belong to your assigned community.');
+        }
+      }
+      record.blockId = req.body.blockId;
+    }
+  }
 
   if (req.body.title !== undefined) record.title = req.body.title;
   if (req.body.type !== undefined) record.type = req.body.type;
@@ -95,11 +165,17 @@ export const updateKnowledgeDocument = asyncHandler(async (req, res) => {
 });
 
 export const deleteKnowledgeDocument = asyncHandler(async (req, res) => {
-  const scopeFilter = buildKnowledgeScopeFilter(req.user);
-  const existing = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...scopeFilter }).lean();
-  if (!existing) throw new AppError(404, 'Knowledge document not found.');
+  const writeFilter = buildKnowledgeWriteScopeFilter(req.user);
+  const existingReadable = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...buildKnowledgeScopeFilter(req.user) }).lean();
+  const existing = await KnowledgeDocument.findOne({ documentId: req.params.documentId, ...writeFilter }).lean();
+  if (!existing) {
+    if (existingReadable) {
+      throw new AppError(403, 'You do not have write permission to delete community-wide or external knowledge documents.');
+    }
+    throw new AppError(404, 'Knowledge document not found.');
+  }
 
-  const deleted = await deleteKnowledgeDocumentWithChunks(req.params.documentId);
+  const deleted = await deleteKnowledgeDocumentWithChunks(req.params.documentId, writeFilter);
   await writeAIAudit({
     action: 'KNOWLEDGE_DOCUMENT_DELETED',
     entityType: 'KnowledgeDocument',
@@ -126,34 +202,54 @@ export const getKnowledgeDocument = asyncHandler(async (req, res) => {
 
 export const queryKnowledge = asyncHandler(async (req, res) => {
   requireFields(req.body, ['question']);
+  const requestedMode = req.body.mode ? String(req.body.mode).toLowerCase() : 'dense';
+  const adminModes = ['dense', 'semantic', 'vector', 'bm25', 'keyword', 'hybrid', 'hybrid_weighted', 'rrf'];
+  const standardModes = ['dense', 'semantic', 'vector'];
+  if (!['MAIN_ADMIN', 'FACILITY_MANAGER'].includes(req.user.role) && !standardModes.includes(requestedMode)) {
+    throw new AppError(403, `Retrieval mode "${requestedMode}" is restricted to authorized administrators; use default semantic retrieval.`);
+  }
+  if (!adminModes.includes(requestedMode)) {
+    throw new AppError(400, `Unsupported retrieval mode "${requestedMode}".`);
+  }
+
   const limit = Number(req.body.limit || 6);
   const retrieved = await retrieveKnowledge(req.body.question, limit, {
     user: req.user,
-    mode: req.body.mode,
+    mode: requestedMode,
   });
   const graphContext = await buildGraphContext(req.user, {
     ticketId: req.body.ticketId,
     question: req.body.question,
   });
-  const answer = await generateGroundedAnswer(req.body.question, retrieved, graphContext);
+  const answer = await generateGroundedAnswer(req.body.question, retrieved, graphContext, { mode: requestedMode });
 
   await writeAIAudit({
     action: 'KNOWLEDGE_QUERY_ANSWERED',
     entityType: 'KnowledgeQuery',
     entityId: req.body.ticketId || 'GENERAL',
     actorId: req.user.userId,
-    message: `${answer.sources.length} sources used; confidence ${answer.confidence}; graphContext included: ${Boolean(graphContext.multiHopGraph)}.`,
+    message: `${answer.sources.length} sources used; mode ${requestedMode}; answerMode ${answer.answerMode}; confidence ${answer.confidence}; abstained ${Boolean(answer.abstained)}.`,
   });
 
   ok(res, answer);
 });
 
 export const reindexKnowledgeDocument = asyncHandler(async (req, res) => {
-  const document = await KnowledgeDocument.findOne({
+  const writeFilter = buildKnowledgeWriteScopeFilter(req.user);
+  const existingReadable = await KnowledgeDocument.findOne({
     documentId: req.params.documentId,
     ...buildKnowledgeScopeFilter(req.user),
+  }).lean();
+  const document = await KnowledgeDocument.findOne({
+    documentId: req.params.documentId,
+    ...writeFilter,
   });
-  if (!document) throw new AppError(404, 'Knowledge document not found.');
+  if (!document) {
+    if (existingReadable) {
+      throw new AppError(403, 'You do not have write permission to re-index community-wide or external knowledge documents.');
+    }
+    throw new AppError(404, 'Knowledge document not found.');
+  }
   const chunks = await ingestKnowledgeDocument(document, { forceReindex: true });
   await writeAIAudit({
     action: 'KNOWLEDGE_DOCUMENT_REINDEXED',
@@ -183,34 +279,22 @@ export const getKnowledgeChunks = asyncHandler(async (req, res) => {
   ok(res, chunks);
 });
 
-export const getGraphStats = asyncHandler(async (req, res) => {
-  const health = await neo4jClient.getHealth();
-  ok(res, health);
+const GRAPH_DISABLED_MESSAGE = 'Experimental property-graph endpoints are disabled in this runtime configuration.';
+
+export const getGraphStats = asyncHandler(async () => {
+  throw new AppError(403, GRAPH_DISABLED_MESSAGE);
 });
 
-export const extractGraphEntities = asyncHandler(async (req, res) => {
-  requireFields(req.body, ['text']);
-  const result = await extractEntitiesAndRelationships(req.body.text);
-
-  if (req.body.persist === true) {
-    await knowledgeGraphPipeline.ingestTextIntoGraph(req.body.text, {
-      title: req.body.title || 'manual_extract',
-    });
-  }
-
-  ok(res, result);
+export const extractGraphEntities = asyncHandler(async () => {
+  throw new AppError(403, GRAPH_DISABLED_MESSAGE);
 });
 
-export const queryMultiHopGraph = asyncHandler(async (req, res) => {
-  requireFields(req.body, ['query']);
-  const maxDepth = Number(req.body.maxDepth || 2);
-  const result = await knowledgeGraphPipeline.queryGraphForContext(req.body.query, { maxDepth });
-  ok(res, result);
+export const queryMultiHopGraph = asyncHandler(async () => {
+  throw new AppError(403, GRAPH_DISABLED_MESSAGE);
 });
 
-export const bootstrapGraphFromCrm = asyncHandler(async (req, res) => {
-  const result = await knowledgeGraphPipeline.bootstrapFromCrm();
-  ok(res, result);
+export const bootstrapGraphFromCrm = asyncHandler(async () => {
+  throw new AppError(403, GRAPH_DISABLED_MESSAGE);
 });
 
 export const runRagasEvaluation = asyncHandler(async (req, res) => {

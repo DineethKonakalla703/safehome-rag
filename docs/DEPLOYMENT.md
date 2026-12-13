@@ -1,73 +1,58 @@
-# SafeHome-RAG Production Deployment
+# SafeHome-RAG — Production Deployment Guide
 
-This document provides quick references and deployment instructions for deploying SafeHome-RAG to production environments. For the complete step-by-step container orchestration walkthrough, refer to [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md).
+SafeHome-RAG includes a hardened `docker-compose.yml` for private networked container orchestration and an optional `docker-compose.dev.yml` override for loopback-only local MongoDB development.
 
 ---
 
-## 1. Quick Docker Compose Launch
+## 1. Secure Deployment Configuration (`docker-compose.yml`)
 
-For local production evaluation or single-server deployment:
+- **Private MongoDB Isolation:** MongoDB (`mongo:7-jammy`) is kept strictly inside the Docker Compose network (`expose: ['27017']`, **no** public host port `27017:27017` mapping) with root authentication enforced via runtime environment variables.
+- **Required Runtime Secrets:** Supply `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, and `JWT_SECRET` (minimum 24 random characters) through shell or host secrets—never bake `backend/.env` or credentials into images (enforced by `.dockerignore`, `backend/.dockerignore`, and `frontend/.dockerignore`).
+- **Payment & Demo Safety:** Compose sets `NODE_ENV=production`, `PAYMENT_SIMULATION_ENABLED='false'`, and `ALLOW_ISOLATED_DEMO_PAYMENTS='false'`. Backend startup fails closed if unsafe simulation flags are combined with `NODE_ENV=production` or a weak `JWT_SECRET`.
 
-```bash
-# 1. Clone repository and navigate to root
-cd safehome-rag
+```powershell
+# Static Compose validation (substitute secure runtime values when deploying)
+docker compose config --quiet
 
-# 2. Configure environment variables in backend/.env
-cp backend/.env.example backend/.env
-# Edit backend/.env with your production MONGODB_URI and JWT_SECRET
-
-# 3. Build and launch services in background
-docker-compose up -d --build
-
-# 4. Verify running containers
-docker-compose ps
-
-# 5. Check logs
-docker-compose logs -f backend
+# Build and start authenticated stack cleanly
+docker compose up -d --build
 ```
 
-Services exposed:
-- **Frontend (Nginx reverse proxy):** `http://localhost:80` (or `http://your-server-ip`)
-- **Backend API:** `http://localhost:5000` (internal network routing from Nginx via `/api`)
+For local host-port access during development only (`127.0.0.1:27017`):
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+```
 
 ---
 
 ## 2. Health & Readiness Verification
 
-Probes available for monitoring:
-
-```bash
-# General health check
-curl http://localhost:5000/api/health
-
-# Database readiness probe (returns 200 when MongoDB is connected, 503 otherwise)
-curl http://localhost:5000/api/readiness
-```
+- `GET /api/health` — Express service status and active MongoDB connection state.
+- `GET /api/readiness` — Returns `200` when MongoDB is connected, `503` otherwise.
 
 ---
 
 ## 3. Production Architecture
 
-```
+```text
 [ Clients / Mobile Browsers ]
              │
-             ▼ (HTTPS: 443)
+             ▼ (HTTPS / Reverse Proxy)
 ┌─────────────────────────────────┐
-│     Nginx Reverse Proxy         │ (Static React SPA + TLS Termination)
+│     Nginx Reverse Proxy         │ (Static React SPA + /api proxy)
 └────────────────┬────────────────┘
                  │
-                 ▼ (Internal Network: /api)
+                 ▼ (Internal Docker Network)
 ┌─────────────────────────────────┐
-│    Node.js Express Backend      │
-│  - JWT & Rate Limiting Guard    │
-│  - Proactive SLA Cron Job       │
-│  - Multi-Resource Controllers   │
+│    Node.js Express 5 Backend    │
+│  - JWT, RBAC & ScopedFilter     │
+│  - MiniLM 384-d + 0.45 Gate     │
+│  - SLA Cron & PaymentAttempt    │
 └────────┬───────────────┬────────┘
          │               │
          ▼               ▼
 ┌─────────────────┐  ┌───────────────────────┐
-│ MongoDB Atlas   │  │ Anthropic Claude API  │
-│ - Replica Set   │  │ - 3.5 Sonnet Vision   │
-│ - Vector Search │  │ - Governed Fallbacks  │
+│ MongoDB (Auth)  │  │ Anthropic Claude API  │
+│ Private Network │  │ claude-sonnet-4-6     │
 └─────────────────┘  └───────────────────────┘
 ```

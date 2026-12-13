@@ -69,7 +69,7 @@ export default function Residents() {
       const payload = {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
-        password: form.password.trim() || 'Demo@123',
+        ...(form.password.trim() ? { password: form.password.trim() } : {}),
         apartmentId: form.apartmentId.trim().toUpperCase(),
         blockId: form.blockId.trim().toUpperCase(),
         communityId: form.communityId.trim().toUpperCase() || 'C001',
@@ -165,10 +165,10 @@ export default function Residents() {
             autoCapitalize="none"
           />
           <Field
-            label="Initial Password"
+            label="Initial Password (optional)"
             value={form.password}
             onChangeText={setField('password')}
-            placeholder="Leave blank for default: Demo@123"
+            placeholder="Leave blank to auto-generate securely"
             secureTextEntry
           />
           <Field

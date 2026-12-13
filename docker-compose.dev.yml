@@ -1,0 +1,6 @@
+# Optional local-development Compose override (never use in production).
+# Binds MongoDB strictly to loopback (127.0.0.1:27017) for local host inspection.
+services:
+  mongodb:
+    ports:
+      - '127.0.0.1:27017:27017'

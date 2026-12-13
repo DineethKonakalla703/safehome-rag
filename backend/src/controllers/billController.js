@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import Bill from '../models/Bill.js';
+import PaymentAttempt from '../models/PaymentAttempt.js';
 import Ticket from '../models/Ticket.js';
 import { writeAudit } from '../utils/audit.js';
 import { AppError, asyncHandler, created, nextPublicId, ok, requireFields } from '../utils/http.js';
@@ -10,6 +12,9 @@ import {
   calculateTaxBreakdown,
   createPaymentOrder,
   generateInvoiceNumber,
+  hasLiveRazorpayConfig,
+  isPaymentSimulationEnabled,
+  signSimulationPayment,
   verifyPaymentSignature,
   verifyWebhookSignature,
 } from '../services/paymentGatewayService.js';
@@ -154,7 +159,81 @@ export const createCheckoutOrder = asyncHandler(async (req, res) => {
   if (!bill) throw new AppError(404, 'Bill not found.');
   if (bill.paymentStatus === 'Paid') throw new AppError(400, 'This bill has already been settled.');
 
+  const amountPaise = Math.round((bill.totalAmount || 0) * 100);
+  if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+    throw new AppError(400, 'Bill amount must be greater than zero to initiate payment.');
+  }
+
+  const isLive = hasLiveRazorpayConfig();
+  const simEnabled = !isLive && isPaymentSimulationEnabled();
+  const targetMode = isLive ? 'live' : 'simulation';
+  const forceNewOrder = req.body?.forceNewOrder === true;
+
+  if (!isLive && !simEnabled) {
+    throw new AppError(503, 'Online payment gateway is not configured.');
+  }
+
+  // Reuse an existing valid unpaid order unless the caller explicitly requests a fresh attempt.
+  if (!forceNewOrder) {
+    const existingAttempt = await PaymentAttempt.findOne({
+      billId: bill.billId,
+      status: 'Created',
+      amountPaise,
+      mode: targetMode,
+    })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (existingAttempt) {
+      if (!bill.orderId) {
+        bill.orderId = existingAttempt.orderId;
+        await bill.save();
+      }
+      if (targetMode === 'simulation') {
+        const simulatedPaymentId = `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
+        const simulationSignature = signSimulationPayment(existingAttempt.orderId, simulatedPaymentId);
+        return ok(res, {
+          orderId: existingAttempt.orderId,
+          amount: existingAttempt.amountPaise,
+          currency: existingAttempt.currency,
+          keyId: 'rzp_test_safehome_simulation',
+          isLiveGateway: false,
+          isSimulation: true,
+          reusedOrder: true,
+          simulatedPaymentId,
+          simulationSignature,
+          billId: bill.billId,
+          totalAmount: bill.totalAmount,
+          taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
+        });
+      }
+      return ok(res, {
+        orderId: existingAttempt.orderId,
+        amount: existingAttempt.amountPaise,
+        currency: existingAttempt.currency,
+        keyId: process.env.RAZORPAY_KEY_ID,
+        isLiveGateway: true,
+        reusedOrder: true,
+        billId: bill.billId,
+        totalAmount: bill.totalAmount,
+        taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
+      });
+    }
+  }
+
   const orderData = await createPaymentOrder(bill);
+  const attemptId = await nextPublicId(PaymentAttempt, 'attemptId', 'PA');
+  await PaymentAttempt.create({
+    attemptId,
+    billId: bill.billId,
+    residentId: bill.residentId,
+    orderId: orderData.orderId,
+    amountPaise: orderData.amount,
+    currency: orderData.currency || 'INR',
+    mode: orderData.isSimulation ? 'simulation' : 'live',
+    status: 'Created',
+  });
+
   bill.orderId = orderData.orderId;
   await bill.save();
 
@@ -180,14 +259,23 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
 
   const bill = await Bill.findOne({ billId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' }) });
   if (!bill) throw new AppError(404, 'Bill not found.');
-  if (bill.paymentStatus === 'Paid') throw new AppError(409, 'This bill has already been paid.');
-  if (!bill.orderId || bill.orderId !== orderId) {
+
+  const attempt = await PaymentAttempt.findOne({ orderId, billId: bill.billId }).lean();
+  const hasAnyAttempt = attempt ? true : Boolean(await PaymentAttempt.exists({ billId: bill.billId }));
+  const matchesBillOrder = Boolean(attempt) || (!hasAnyAttempt && bill.orderId === orderId);
+  if (!matchesBillOrder) {
     throw new AppError(400, 'Payment order identifier does not match this bill.');
+  }
+  if (attempt && attempt.mode === 'simulation' && (!isPaymentSimulationEnabled() || hasLiveRazorpayConfig())) {
+    throw new AppError(403, 'Payment simulation is disabled in this environment.');
   }
   if (currency !== 'INR') {
     throw new AppError(400, 'Unsupported payment currency.');
   }
   const billAmountPaise = Math.round((bill.totalAmount || 0) * 100);
+  if (attempt && attempt.amountPaise !== billAmountPaise) {
+    throw new AppError(400, 'Payment order amount no longer matches bill total.');
+  }
   if (expectedAmountPaise !== null && expectedAmountPaise !== billAmountPaise) {
     throw new AppError(400, 'Payment amount does not match the bill total.');
   }
@@ -195,17 +283,39 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
   const isValid = verifyPaymentSignature({ orderId, paymentId, signature });
   if (!isValid) throw new AppError(400, 'Payment verification failed: Invalid transaction signature.');
 
-  // Prevent replay of a single gateway paymentId across multiple bills.
-  const usedElsewhere = await Bill.exists({ paymentId, billId: { $ne: bill.billId } });
-  if (usedElsewhere) {
-    throw new AppError(409, 'This payment transaction has already been applied to another bill.');
+  // Prevent replay of a single gateway paymentId across multiple bills or unrelated orders.
+  const [usedBill, usedAttempt] = await Promise.all([
+    Bill.findOne({ paymentId, billId: { $ne: bill.billId } }).lean(),
+    PaymentAttempt.findOne({ paymentId, orderId: { $ne: orderId } }).lean(),
+  ]);
+  if (usedBill || usedAttempt) {
+    throw new AppError(409, 'This payment transaction has already been applied to another bill or order.');
   }
 
   const now = new Date();
+  if (attempt) {
+    let claimedAttempt;
+    try {
+      claimedAttempt = await PaymentAttempt.findOneAndUpdate(
+        { orderId, billId: bill.billId, status: { $nin: ['Captured', 'DuplicateCapturedNeedsReconciliation'] } },
+        { $set: { paymentId, capturedAt: now } },
+        { new: true }
+      );
+    } catch (err) {
+      if (err?.code === 11000) {
+        throw new AppError(409, 'This payment transaction has already been applied to another bill or order.');
+      }
+      throw err;
+    }
+    if (!claimedAttempt) {
+      throw new AppError(409, 'This payment order has already been processed.');
+    }
+  }
+
   let updated;
   try {
     updated = await Bill.findOneAndUpdate(
-      { billId: bill.billId, orderId, paymentStatus: { $ne: 'Paid' } },
+      { billId: bill.billId, paymentStatus: { $ne: 'Paid' } },
       {
         $set: {
           paymentStatus: 'Paid',
@@ -228,7 +338,32 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
   }
 
   if (!updated) {
+    const settled = await Bill.findOne({ billId: bill.billId }).lean();
+    if (attempt && settled?.paymentId && settled.paymentId !== paymentId) {
+      await PaymentAttempt.updateOne(
+        { orderId },
+        {
+          $set: {
+            status: 'DuplicateCapturedNeedsReconciliation',
+            reconciliationNote: `Payment ${paymentId} captured on ${orderId} after bill was already settled with ${settled.paymentId}.`,
+          },
+        }
+      );
+      await Bill.updateOne({ billId: bill.billId }, { $set: { reconciliationRequired: true } });
+      await writeAudit({
+        action: 'BILL_DUPLICATE_PAYMENT_RECONCILIATION',
+        entityType: 'Bill',
+        entityId: bill.billId,
+        actorId: req.user.userId,
+        message: `Duplicate payment ${paymentId} on ${orderId} detected after ${bill.billId} settled by ${settled.paymentId}; flagged for reconciliation.`,
+      });
+      throw new AppError(409, 'Bill was already paid by another payment; duplicate payment recorded for reconciliation.');
+    }
     throw new AppError(409, 'This bill has already been paid.');
+  }
+
+  if (attempt) {
+    await PaymentAttempt.updateOne({ orderId }, { $set: { status: 'Captured' } });
   }
 
   await writeAudit({
@@ -236,7 +371,7 @@ export const verifyCheckoutPayment = asyncHandler(async (req, res) => {
     entityType: 'Bill',
     entityId: updated.billId,
     actorId: req.user.userId,
-    message: `Payment of ₹${updated.totalAmount} verified via gateway (${paymentId}).`,
+    message: `Payment of ₹${updated.totalAmount} verified via gateway (${paymentId}) on order ${orderId}.`,
   });
 
   notifyBillPaid(updated).catch((err) => console.warn(`Notification error: ${err.message}`));
@@ -295,17 +430,21 @@ export const handlePaymentWebhook = asyncHandler(async (req, res) => {
   }
 
   if (event === 'payment.captured') {
-    const existingPaymentBill = await Bill.findOne({ paymentId });
-    if (existingPaymentBill && existingPaymentBill.orderId !== orderId) {
-      throw new AppError(409, 'Payment identifier already bound to a different bill.');
+    const [existingPaymentBill, existingAttemptPayment] = await Promise.all([
+      Bill.findOne({ paymentId }).lean(),
+      PaymentAttempt.findOne({ paymentId }).lean(),
+    ]);
+    if (
+      (existingPaymentBill && existingPaymentBill.orderId !== orderId) ||
+      (existingAttemptPayment && existingAttemptPayment.orderId !== orderId)
+    ) {
+      throw new AppError(409, 'Payment identifier already bound to a different bill or order.');
     }
 
-    const bill = await Bill.findOne({ orderId });
+    const attempt = await PaymentAttempt.findOne({ orderId }).lean();
+    const bill = attempt ? await Bill.findOne({ billId: attempt.billId }) : await Bill.findOne({ orderId });
     if (!bill) {
       return ok(res, { received: true, unmatchedOrder: true });
-    }
-    if (bill.paymentStatus === 'Paid') {
-      return ok(res, { received: true, duplicate: true });
     }
 
     const expectedPaise = Math.round((bill.totalAmount || 0) * 100);
@@ -313,15 +452,55 @@ export const handlePaymentWebhook = asyncHandler(async (req, res) => {
       throw new AppError(400, 'Webhook payment amount or currency mismatch.');
     }
 
+    if (bill.paymentStatus === 'Paid') {
+      if (bill.paymentId === paymentId) {
+        return ok(res, { received: true, duplicate: true });
+      }
+      // Second legitimate payment captured on an earlier or alternate order for this already-settled bill.
+      if (attempt) {
+        try {
+          await PaymentAttempt.updateOne(
+            { orderId, status: { $ne: 'DuplicateCapturedNeedsReconciliation' } },
+            {
+              $set: {
+                paymentId,
+                capturedAt: new Date(),
+                status: 'DuplicateCapturedNeedsReconciliation',
+                reconciliationNote: `Webhook captured ${paymentId} on ${orderId} after ${bill.billId} was settled by ${bill.paymentId}.`,
+              },
+            }
+          );
+        } catch (err) {
+          if (err?.code === 11000) throw new AppError(409, 'Payment identifier already bound to a different bill or order.');
+          throw err;
+        }
+      }
+      await Bill.updateOne({ billId: bill.billId }, { $set: { reconciliationRequired: true } });
+      await writeAudit({
+        action: 'BILL_DUPLICATE_PAYMENT_RECONCILIATION',
+        entityType: 'Bill',
+        entityId: bill.billId,
+        actorId: 'PAYMENT_WEBHOOK',
+        message: `Webhook received second payment ${paymentId} on ${orderId} after ${bill.billId} already settled with ${bill.paymentId}; flagged for reconciliation.`,
+      });
+      return ok(res, {
+        received: true,
+        alreadySettled: true,
+        duplicatePaymentRecorded: true,
+        reconciliationRequired: true,
+      });
+    }
+
     let updated;
     try {
       updated = await Bill.findOneAndUpdate(
-        { billId: bill.billId, orderId, paymentStatus: { $ne: 'Paid' } },
+        { billId: bill.billId, paymentStatus: { $ne: 'Paid' } },
         {
           $set: {
             paymentStatus: 'Paid',
             paidAt: new Date(),
             paymentId,
+            orderId,
             paymentMethod: 'Gateway Webhook',
             receiptNumber: bill.receiptNumber || `RCT-${bill.billId}-${Date.now().toString().slice(-6)}`,
             taxInvoiceNumber: generateInvoiceNumber(bill.billId),
@@ -338,19 +517,33 @@ export const handlePaymentWebhook = asyncHandler(async (req, res) => {
     }
 
     if (updated) {
+      if (attempt) {
+        try {
+          await PaymentAttempt.updateOne(
+            { orderId },
+            { $set: { paymentId, status: 'Captured', capturedAt: new Date() } }
+          );
+        } catch (err) {
+          if (err?.code === 11000) throw new AppError(409, 'Payment identifier already bound to another order.');
+          throw err;
+        }
+      }
       await writeAudit({
         action: 'BILL_PAID_WEBHOOK',
         entityType: 'Bill',
         entityId: updated.billId,
         actorId: 'PAYMENT_WEBHOOK',
-        message: `Webhook captured payment ${paymentId} for ${updated.billId}.`,
+        message: `Webhook captured payment ${paymentId} for ${updated.billId} on order ${orderId}.`,
       });
       notifyBillPaid(updated).catch((err) => console.warn(`Notification error: ${err.message}`));
+      return ok(res, { received: true, processed: true, duplicate: false });
     }
-    return ok(res, { received: true, processed: Boolean(updated), duplicate: !updated });
+
+    return ok(res, { received: true, processed: false, duplicate: true });
   }
 
   if (event === 'payment.failed') {
+    await PaymentAttempt.updateOne({ orderId, status: 'Created' }, { $set: { status: 'Failed' } });
     // Out-of-order safety: never downgrade a bill that is already Paid.
     const updated = await Bill.findOneAndUpdate(
       { orderId, paymentStatus: 'Pending' },

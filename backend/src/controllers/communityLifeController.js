@@ -16,8 +16,11 @@ const blockOrGlobal = (user) => ({ $or: [{ blockId: user.blockId }, { blockId: n
 
 // ---------------- Staff & domestic help ----------------
 const staffFilter = (user) => {
-  if (['MAIN_ADMIN', 'FACILITY_MANAGER'].includes(user.role)) return {};
-  if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) return blockOrGlobal(user);
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
+  if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) {
+    return { communityId: user.communityId || '__none__', ...blockOrGlobal(user) };
+  }
   if (user.role === 'RESIDENT') return { residentId: user.userId };
   return { _id: null };
 };

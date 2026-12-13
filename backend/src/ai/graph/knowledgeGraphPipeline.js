@@ -12,6 +12,15 @@ import Apartment from '../../models/Apartment.js';
 import Technician from '../../models/Technician.js';
 import Ticket from '../../models/Ticket.js';
 
+function isGraphItemAuthorized(props = {}, user = null) {
+  if (!user || user.role === 'MAIN_ADMIN') return true;
+  if (props.communityId && props.communityId !== user.communityId) return false;
+  if (props.blockId && props.blockId !== user.blockId) return false;
+  const roles = Array.isArray(props.allowedRoles) ? props.allowedRoles : [];
+  if (roles.length > 0 && !roles.includes(user.role)) return false;
+  return true;
+}
+
 export class KnowledgeGraphPipeline {
   constructor(client = neo4jClient, traversal = graphTraversal) {
     this.client = client;
@@ -30,11 +39,17 @@ export class KnowledgeGraphPipeline {
       ? (await import('./entityExtractor.js')).extractEntitiesAndRelationsRuleBased(text)
       : await extractEntitiesAndRelationships(text);
 
-    // 2. Persist Entities as Graph Nodes
+    // 2. Persist Entities as Graph Nodes (stamped with source tenant/role scope)
+    const scopeMeta = {
+      communityId: sourceMetadata.communityId || null,
+      blockId: sourceMetadata.blockId || null,
+      allowedRoles: Array.isArray(sourceMetadata.allowedRoles) ? sourceMetadata.allowedRoles : [],
+    };
     const savedNodes = [];
     for (const ent of extraction.entities) {
       const node = await this.client.mergeNode(ent.type, 'id', {
         ...ent,
+        ...scopeMeta,
         source: sourceMetadata.title || sourceMetadata.documentId || 'crm_source',
         updatedAt: new Date().toISOString(),
       });
@@ -46,6 +61,7 @@ export class KnowledgeGraphPipeline {
     for (const rel of extraction.relationships) {
       const edge = await this.client.mergeRelationship(rel.from, rel.to, rel.type, {
         ...rel,
+        ...scopeMeta,
         source: sourceMetadata.title || sourceMetadata.documentId || 'crm_source',
         createdAt: new Date().toISOString(),
       });
@@ -64,15 +80,19 @@ export class KnowledgeGraphPipeline {
   /**
    * Query Knowledge Graph for Multi-Hop Context given a user question
    */
-  async queryGraphForContext(question, { maxDepth = 2, limit = 20, fast = false } = {}) {
-    // 1. Identify candidate entities in query
+  async queryGraphForContext(question, { maxDepth = 2, limit = 20, fast = false, user = null } = {}) {
+    // Experimental helper requires explicit user authorization when querying scoped nodes.
     const extraction = fast
       ? (await import('./entityExtractor.js')).extractEntitiesAndRelationsRuleBased(question)
       : await extractEntitiesAndRelationships(question);
-    const candidateIds = new Set(extraction.entities.map((e) => e.id));
-
-    // Also match against all existing graph nodes by name or semantic overlap
-    const allNodes = Array.from(this.client.embedded.nodes.values());
+    const candidateIds = new Set();
+    const allNodes = Array.from(this.client.embedded.nodes.values()).filter((n) =>
+      isGraphItemAuthorized(n.properties || {}, user)
+    );
+    const allowedNodeIds = new Set(allNodes.map((n) => n.id));
+    for (const ent of extraction.entities) {
+      if (allowedNodeIds.has(ent.id)) candidateIds.add(ent.id);
+    }
     const lowerQ = question.toLowerCase();
 
     for (const node of allNodes) {
@@ -105,11 +125,12 @@ export class KnowledgeGraphPipeline {
       };
     }
 
-    // 2. Multi-hop traversal starting from seeds
+    // 2. Multi-hop traversal starting from authorized seeds
     const traversalResult = await this.traversal.traverse({
       startIds: seedIds,
       maxDepth,
       limit,
+      user,
     });
 
     return {

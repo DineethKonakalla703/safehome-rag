@@ -35,6 +35,8 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { getDemoUsers, login, requestPasswordReset, resetPassword } from '../api/userApi';
 import { getCurrentUser, getToken, setSession } from '../utils/auth';
 
+const DEMO_LOGIN_ENABLED = import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
 const roleOptions = [
   { role: 'MAIN_ADMIN', title: 'Main Admin', email: 'admin@safehome.com', icon: Crown, theme: 'main-admin' },
   { role: 'BLOCK_SUB_ADMIN', title: 'Block Admin', email: 'blocka.admin@safehome.com', icon: Building2, theme: 'block-admin' },
@@ -60,8 +62,8 @@ export default function Login() {
   const navigate = useNavigate();
   const current = getCurrentUser();
   const [users, setUsers] = useState([]);
-  const [form, setForm] = useState({ email: 'admin@safehome.com', password: 'Demo@123' });
-  const [selectedRole, setSelectedRole] = useState('MAIN_ADMIN');
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [selectedRole, setSelectedRole] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [state, setState] = useState({ loading: false, submitting: false, error: null });
@@ -83,12 +85,9 @@ export default function Login() {
       setForgotStatus({
         loading: false,
         error: '',
-        success: res.message || 'Reset instructions have been generated.',
-        demoToken: res.demoResetToken || '',
+        success: res.message || 'If the account exists, reset instructions have been sent.',
+        demoToken: '',
       });
-      if (res.demoResetToken) {
-        setForgotToken(res.demoResetToken);
-      }
       setForgotStep(2);
     } catch (err) {
       setForgotStatus({ loading: false, error: err.message || 'Failed to request reset.', success: '', demoToken: '' });
@@ -131,7 +130,9 @@ export default function Login() {
   };
 
   useEffect(() => {
-    load();
+    if (DEMO_LOGIN_ENABLED) {
+      load();
+    }
   }, []);
 
   if (current && getToken()) {
@@ -157,7 +158,7 @@ export default function Login() {
   };
 
   const chooseRole = (option) => {
-    setForm({ email: option.email, password: 'Demo@123' });
+    setForm({ email: option.email, password: '' });
     setSelectedRole(option.role);
     setState((v) => ({ ...v, error: null }));
   };
@@ -266,47 +267,48 @@ export default function Login() {
             </button>
           </form>
 
-            {/* Centered 'or' divider */}
-            <div className="auth-or-divider">
-              <span>or</span>
-            </div>
+          {DEMO_LOGIN_ENABLED && (
+            <>
+              <div className="auth-or-divider">
+                <span>or</span>
+              </div>
 
-          {/* Demo Access Section */}
-          <div className="demo-access-panel">
-            <div className="demo-access-header">
-              <h3>Demo access</h3>
-              <p>Try the system with a pre-filled role account.</p>
-            </div>
+              <div className="demo-access-panel">
+                <div className="demo-access-header">
+                  <h3>Demo access</h3>
+                  <p>Select a synthetic account email, then enter your password.</p>
+                </div>
 
-            {/* 6 Role Shortcuts (3x2 Grid) */}
-            <div className="roles-shortcut-grid">
-              {roleOptions.map((option) => {
-                const Icon = option.icon;
-                const isSelected = selectedRole === option.role;
-                return (
-                  <button
-                    key={option.role}
-                    type="button"
-                    className={`role-shortcut-pill ${option.theme} ${isSelected ? 'active' : ''}`}
-                    onClick={() => chooseRole(option)}
-                    disabled={state.submitting}
-                    title={`Fill ${option.title} credentials`}
-                  >
-                    <span className="role-icon-box">
-                      <Icon size={15} />
-                    </span>
-                    <span className="role-label-text">{option.title}</span>
-                    <ChevronRight size={14} className="role-chevron-icon" />
-                  </button>
-                );
-              })}
-            </div>
+                <div className="roles-shortcut-grid">
+                  {roleOptions.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = selectedRole === option.role;
+                    return (
+                      <button
+                        key={option.role}
+                        type="button"
+                        className={`role-shortcut-pill ${option.theme} ${isSelected ? 'active' : ''}`}
+                        onClick={() => chooseRole(option)}
+                        disabled={state.submitting}
+                        title={`Fill ${option.title} email`}
+                      >
+                        <span className="role-icon-box">
+                          <Icon size={15} />
+                        </span>
+                        <span className="role-label-text">{option.title}</span>
+                        <ChevronRight size={14} className="role-chevron-icon" />
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="demo-helper-caption">
-              <Info size={13} className="info-icon-svg" />
-              <span>Role shortcuts fill demo credentials automatically.</span>
-            </div>
-          </div>
+                <div className="demo-helper-caption">
+                  <Info size={13} className="info-icon-svg" />
+                  <span>No passwords are pre-filled or embedded in client bundles.</span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </section>
 

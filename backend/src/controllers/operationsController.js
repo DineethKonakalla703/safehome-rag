@@ -17,7 +17,7 @@ async function updateAndAudit({ Model, filter, update, action, entityType, entit
 import { notifyVisitorEvent } from '../services/notificationService.js';
 import { escapeRegExp } from '../services/amenityBookingService.js';
 
-const visitorScope = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId' });
+const visitorScope = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId', scopeByCommunity: false });
 
 export const approveVisitor = asyncHandler(async (req, res) => {
   const record = await updateAndAudit({
@@ -94,7 +94,7 @@ export const assignParking = asyncHandler(async (req, res) => {
   requireFields(req.body, ['vehicleId']);
   const vehicle = await Vehicle.findOne({ vehicleId: req.body.vehicleId });
   if (!vehicle) throw new AppError(404, 'Vehicle not found.');
-  const slot = await ParkingSlot.findOne({ slotId: req.params.id, ...scopedFilter(req.user, { blockField: 'blockId' }) });
+  const slot = await ParkingSlot.findOne({ slotId: req.params.id, ...scopedFilter(req.user, { blockField: 'blockId', scopeByCommunity: false }) });
   if (!slot) throw new AppError(404, 'Parking slot not found.');
   if (vehicle.blockId !== slot.blockId) throw new AppError(400, 'Vehicle and parking slot must be in the same block.');
   if (slot.status === 'Assigned' && slot.assignedTo !== vehicle.vehicleId) throw new AppError(409, 'Parking slot is already assigned.');
@@ -106,7 +106,7 @@ export const assignParking = asyncHandler(async (req, res) => {
 export const updateBookingStatus = asyncHandler(async (req, res) => {
   requireFields(req.body, ['status']);
   if (!['Pending', 'Approved', 'Rejected', 'Cancelled'].includes(req.body.status)) throw new AppError(400, 'Invalid booking status.');
-  ok(res, await updateAndAudit({ Model: AmenityBooking, filter: { bookingId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' }) }, update: { status: req.body.status }, action: 'BOOKING_STATUS_UPDATED', entityType: 'AmenityBooking', entityId: req.params.id, actorId: req.user.userId, message: `Booking ${req.params.id} updated to ${req.body.status}.` }));
+  ok(res, await updateAndAudit({ Model: AmenityBooking, filter: { bookingId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId', scopeByCommunity: false }) }, update: { status: req.body.status }, action: 'BOOKING_STATUS_UPDATED', entityType: 'AmenityBooking', entityId: req.params.id, actorId: req.user.userId, message: `Booking ${req.params.id} updated to ${req.body.status}.` }));
 });
 
 export const useInventory = asyncHandler(async (req, res) => {

@@ -6,6 +6,16 @@
 
 import { neo4jClient } from './neo4jClient.js';
 
+function isNodeAllowed(node, user) {
+  if (!user || user.role === 'MAIN_ADMIN') return true;
+  const props = node?.properties || {};
+  if (props.communityId && props.communityId !== user.communityId) return false;
+  if (props.blockId && props.blockId !== user.blockId) return false;
+  const roles = Array.isArray(props.allowedRoles) ? props.allowedRoles : [];
+  if (roles.length > 0 && !roles.includes(user.role)) return false;
+  return true;
+}
+
 export class GraphTraversalEngine {
   constructor(client = neo4jClient) {
     this.client = client;
@@ -19,6 +29,7 @@ export class GraphTraversalEngine {
    * @param {string} options.direction - 'OUT', 'IN', or 'BOTH' (default 'BOTH')
    * @param {string[]} options.allowedTypes - Allowed edge relationship types (optional)
    * @param {number} options.limit - Max total nodes to visit (default 30)
+   * @param {Object|null} options.user - Authenticated user scope filter
    */
   async traverse({
     startIds,
@@ -26,6 +37,7 @@ export class GraphTraversalEngine {
     direction = 'BOTH',
     allowedTypes = null,
     limit = 30,
+    user = null,
   }) {
     const seeds = Array.isArray(startIds) ? startIds : [startIds];
     const visitedNodes = new Map(); // id -> { node, depth }
@@ -43,7 +55,7 @@ export class GraphTraversalEngine {
 
     for (const seedId of seeds) {
       const startNode = this.client.getNode(seedId);
-      if (startNode) {
+      if (startNode && isNodeAllowed(startNode, user)) {
         visitedNodes.set(seedId, { node: startNode, depth: 0 });
         queue.push({ nodeId: seedId, currentDepth: 0, currentPath: [startNode] });
       }
@@ -58,6 +70,7 @@ export class GraphTraversalEngine {
       const neighbors = this.client.getNeighbors(nodeId, direction);
 
       for (const { edge, node: neighbor, direction: edgeDir } of neighbors) {
+        if (!isNodeAllowed(neighbor, user) || !isNodeAllowed(edge, user)) continue;
         // Filter by allowed relationship types if specified
         if (allowedTypes && !allowedTypes.includes(edge.type)) continue;
 

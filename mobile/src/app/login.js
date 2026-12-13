@@ -53,12 +53,12 @@ export default function Login() {
           <Field label="Password" value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry autoComplete="password" textContentType="password" onSubmitEditing={submit} returnKeyType="go" />
           <Button title="Continue" icon="arrow-right" onPress={submit} loading={busy} style={{ marginTop: 4 }} />
 
-          {__DEV__ ? (
+          {__DEV__ && process.env.EXPO_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ? (
             <View style={styles.demo}>
-              <Text style={styles.demoLabel}>Demo accounts</Text>
+              <Text style={styles.demoLabel}>Synthetic demo emails</Text>
               <View style={styles.demoRow}>
                 {DEMO.map((d) => (
-                  <Pressable key={d.email} onPress={() => { tap(); setEmail(d.email); setPassword('Demo@123'); setError(null); }}
+                  <Pressable key={d.email} onPress={() => { tap(); setEmail(d.email); setPassword(''); setError(null); }}
                     style={({ pressed }) => [styles.demoChip, email === d.email && styles.demoChipOn, pressed && { opacity: 0.8 }]}>
                     <Text style={[styles.demoChipText, email === d.email && { color: colors.onInk }]}>{d.label}</Text>
                   </Pressable>

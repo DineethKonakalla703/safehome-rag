@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+uploads/
+research/
+*.log
+*.sqlite
+*.bak
+test-results/
+.git/

@@ -7,7 +7,6 @@ import {
   createEmbedding,
 } from './embeddingService.js';
 import { computeContentHash, splitText } from './textExtractor.js';
-import { knowledgeGraphPipeline } from '../graph/knowledgeGraphPipeline.js';
 
 export async function ingestKnowledgeDocument(document, options = {}) {
   const contentHash = computeContentHash(document.content);
@@ -89,12 +88,6 @@ export async function ingestKnowledgeDocument(document, options = {}) {
     document.embeddingDimension = DEFAULT_EMBEDDING_DIMENSION;
     await document.save();
 
-    try {
-      await knowledgeGraphPipeline.ingestTextIntoGraph(document.content, document, options);
-    } catch (err) {
-      console.warn(`Experimental knowledge graph extraction skipped: ${err.message}`);
-    }
-
     return createdChunks;
   } catch (error) {
     document.indexingStatus = 'FAILED';
@@ -104,8 +97,8 @@ export async function ingestKnowledgeDocument(document, options = {}) {
   }
 }
 
-export async function deleteKnowledgeDocumentWithChunks(documentId) {
-  const doc = await KnowledgeDocument.findOneAndDelete({ documentId });
+export async function deleteKnowledgeDocumentWithChunks(documentId, writeScopeFilter = {}) {
+  const doc = await KnowledgeDocument.findOneAndDelete({ documentId, ...writeScopeFilter });
   if (!doc) return null;
   const chunkRes = await KnowledgeChunk.deleteMany({ documentId });
   return { document: doc, deletedChunks: chunkRes.deletedCount || 0 };

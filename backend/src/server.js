@@ -28,6 +28,7 @@ import { startMaintenanceReminders } from './controllers/operationsPlusControlle
 import { amenityRoutes, apartmentRoutes, blockRoutes, bookingRoutes, communityRoutes, documentRoutes, inventoryRoutes, noticeRoutes, parkingRoutes, residentRoutes, vehicleRoutes, vendorRoutes, visitorRoutes } from './routes/coreRoutes.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { apiLimiter, requestId, sanitizeInput } from './middleware/security.js';
+import { assertSafePaymentStartupConfig } from './services/paymentGatewayService.js';
 import { startSlaMonitor } from './services/slaMonitorService.js';
 
 dotenv.config();
@@ -114,7 +115,10 @@ app.use(errorHandler);
 
 async function start() {
   try {
-    if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'replace_with_a_long_random_secret') throw new Error('JWT_SECRET must be configured with a secure random value.');
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'replace_with_a_long_random_secret' || String(process.env.JWT_SECRET).length < 24) {
+      throw new Error('JWT_SECRET must be configured with a secure random value (minimum 24 characters).');
+    }
+    assertSafePaymentStartupConfig();
     await connectDatabase();
     startSlaMonitor();
     startMaintenanceReminders();
