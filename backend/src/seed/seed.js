@@ -74,20 +74,20 @@ async function seed() {
     });
     await Ticket.create({ ticketId: 'TK002', title: 'Corridor light not working', description: 'The corridor light outside A-102 is not working.', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', communityId: 'C001', category: 'Electrical', severity: 'Medium', safetyRisk: false, suggestedAction: 'Assign an electrician and verify the affected circuit.', humanApprovalRequired: false, status: 'New', priority: 'Medium', aiAnalysis: { category: 'Electrical', severity: 'Medium', safetyRisk: false, safetyRiskType: null, missingInfo: [], suggestedAction: 'Assign an electrician and verify the affected circuit.', confidence: 0.8, provider: 'rules', modelVersion: 'fallback-v2', fallbackUsed: true, humanApprovalRequired: false, reviewedByHuman: false, createdAt: new Date() }, timeline: [{ message: 'Ticket created by Resident One', actor: 'U003' }, { message: 'Fallback rule analysis completed', actor: 'AI_SERVICE' }] });
     await Bill.create({ billId: 'BILL001', ticketId: 'TK001', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', communityId: 'C001', serviceCharge: 300, partsCharge: 200, totalAmount: 500, paymentStatus: 'Pending', billType: 'Repair', dueDate: new Date(Date.now() + 14 * 86400000), generatedAt: new Date() });
-    await Visitor.create({ visitorId: 'VIS001', name: 'Anil Kumar', phone: '9000000101', purpose: 'Family visit', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', status: 'Pending' });
-    await Vehicle.create({ vehicleId: 'VEH001', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', vehicleNumber: 'AP39AB1234', vehicleType: 'Car', parkingSlotId: 'PS001' });
-    await ParkingSlot.insertMany([{ slotId: 'PS001', blockId: 'B001', slotNumber: 'A-P01', status: 'Assigned', assignedTo: 'VEH001' }, { slotId: 'PS002', blockId: 'B001', slotNumber: 'A-P02', status: 'Available' }, { slotId: 'PS003', blockId: 'B002', slotNumber: 'B-P01', status: 'Available' }]);
+    await Visitor.create({ visitorId: 'VIS001', name: 'Anil Kumar', phone: '9000000101', purpose: 'Family visit', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', communityId: 'C001', status: 'Pending' });
+    await Vehicle.create({ vehicleId: 'VEH001', residentId: 'U003', apartmentId: 'A102', blockId: 'B001', communityId: 'C001', vehicleNumber: 'AP39AB1234', vehicleType: 'Car', parkingSlotId: 'PS001' });
+    await ParkingSlot.insertMany([{ slotId: 'PS001', communityId: 'C001', blockId: 'B001', slotNumber: 'A-P01', status: 'Assigned', assignedTo: 'VEH001' }, { slotId: 'PS002', communityId: 'C001', blockId: 'B001', slotNumber: 'A-P02', status: 'Available' }, { slotId: 'PS003', communityId: 'C001', blockId: 'B002', slotNumber: 'B-P01', status: 'Available' }]);
     await Amenity.insertMany([
-      { amenityId: 'AM001', name: 'Community Hall', location: 'Clubhouse Ground Floor', charge: 1000, availability: true },
-      { amenityId: 'AM002', name: 'Badminton Court', location: 'Sports Block', charge: 200, availability: true },
-      { amenityId: 'AM003', name: 'Tennis Court', location: 'Outdoor Sports Complex', charge: 250, availability: true },
-      { amenityId: 'AM004', name: 'Swimming Pool & Kids Splash', location: 'Clubhouse Annex', charge: 150, availability: true },
-      { amenityId: 'AM005', name: 'Gymnasium & Yoga Studio', location: 'Clubhouse 1st Floor', charge: 100, availability: true },
+      { amenityId: 'AM001', communityId: 'C001', name: 'Community Hall', location: 'Clubhouse Ground Floor', charge: 1000, availability: true },
+      { amenityId: 'AM002', communityId: 'C001', name: 'Badminton Court', location: 'Sports Block', charge: 200, availability: true },
+      { amenityId: 'AM003', communityId: 'C001', name: 'Tennis Court', location: 'Outdoor Sports Complex', charge: 250, availability: true },
+      { amenityId: 'AM004', communityId: 'C001', name: 'Swimming Pool & Kids Splash', location: 'Clubhouse Annex', charge: 150, availability: true },
+      { amenityId: 'AM005', communityId: 'C001', name: 'Gymnasium & Yoga Studio', location: 'Clubhouse 1st Floor', charge: 100, availability: true },
     ]);
-    await AmenityBooking.create({ bookingId: 'BK001', amenityId: 'AM002', residentId: 'U003', blockId: 'B001', date: new Date(Date.now() + 3 * 86400000), timeSlot: '18:00-19:00', status: 'Approved', charge: 200 });
-    await Notice.create({ noticeId: 'NT001', title: 'Water tank maintenance', message: 'Water supply will be paused from 10:00 AM to 12:00 PM on Saturday.', targetType: 'Community', createdBy: 'U001' });
-    await Document.create({ documentId: 'DOC001', title: 'Community Guidelines', type: 'Policy', fileUrl: 'https://example.com/community-guidelines.pdf', relatedEntityType: 'Community', relatedEntityId: 'C001', uploadedBy: 'U001' });
-    await InventoryItem.insertMany([{ itemId: 'INV001', name: 'LED Bulb 12W', category: 'Electrical', quantity: 18, minimumStock: 10, unit: 'pieces', location: 'Maintenance Store', lastUpdatedBy: 'U001' }, { itemId: 'INV002', name: 'PVC Pipe 1 inch', category: 'Plumbing', quantity: 6, minimumStock: 8, unit: 'lengths', location: 'Maintenance Store', lastUpdatedBy: 'U001' }]);
+    await AmenityBooking.create({ bookingId: 'BK001', amenityId: 'AM002', residentId: 'U003', blockId: 'B001', communityId: 'C001', date: new Date(Date.now() + 3 * 86400000), timeSlot: '18:00-19:00', status: 'Approved', charge: 200 });
+    await Notice.create({ noticeId: 'NT001', title: 'Water tank maintenance', message: 'Water supply will be paused from 10:00 AM to 12:00 PM on Saturday.', targetType: 'Community', communityId: 'C001', createdBy: 'U001' });
+    await Document.create({ documentId: 'DOC001', title: 'Community Guidelines', type: 'Policy', fileUrl: 'https://example.com/community-guidelines.pdf', relatedEntityType: 'Community', relatedEntityId: 'C001', communityId: 'C001', uploadedBy: 'U001' });
+    await InventoryItem.insertMany([{ itemId: 'INV001', name: 'LED Bulb 12W', category: 'Electrical', quantity: 18, minimumStock: 10, unit: 'pieces', location: 'Maintenance Store', communityId: 'C001', lastUpdatedBy: 'U001' }, { itemId: 'INV002', name: 'PVC Pipe 1 inch', category: 'Plumbing', quantity: 6, minimumStock: 8, unit: 'lengths', location: 'Maintenance Store', communityId: 'C001', lastUpdatedBy: 'U001' }]);
 
     console.log('📚 [4/5] Chunking and indexing Knowledge Documents into Vector & Graph store...');
     const knowledge = await KnowledgeDocument.insertMany([

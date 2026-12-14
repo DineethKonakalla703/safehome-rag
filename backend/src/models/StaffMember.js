@@ -5,7 +5,20 @@ const entrySchema = new mongoose.Schema({ type: { type: String, enum: ['IN', 'OU
 const schema = new mongoose.Schema({
   staffId: { type: String, required: true, unique: true },
   name: { type: String, required: true, trim: true },
-  phone: { type: String, required: true, trim: true },
+  phone: {
+    type: String,
+    required: [true, 'Staff phone number is required.'],
+    trim: true,
+    validate: {
+      validator: function (v) {
+        const s = String(v || '').trim();
+        if (/\[(?:REDACTED|\[PII)/i.test(s)) return false;
+        const digits = s.replace(/\D/g, '');
+        return /^\+?[0-9\s().-]{7,18}$/.test(s) && digits.length >= 10 && digits.length <= 15;
+      },
+      message: 'Please provide a valid phone number (10-15 digits).',
+    },
+  },
   staffType: { type: String, required: true, enum: ['Maid', 'Cook', 'Driver', 'Nanny', 'Gardener', 'Car Cleaner', 'Society Staff', 'Security Guard', 'Electrician', 'Plumber', 'Other'], default: 'Maid' },
   employment: { type: String, enum: ['Private', 'Society'], default: 'Private' },
   residentId: { type: String, default: null, index: true },

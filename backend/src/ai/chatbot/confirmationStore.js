@@ -18,13 +18,14 @@ export async function createConfirmation({
   conversationId,
   intent,
   entities = {},
+  argsHashOverride = null,
   channel = 'CHATBOT',
   toolName = null,
   actionKey = null,
   summary = '',
   ttlMinutes = 15,
 }) {
-  const argsHash = hashOperationPayload({ intent, toolName, actionKey, entities });
+  const argsHash = argsHashOverride || hashOperationPayload({ intent, toolName, actionKey, entities });
   return ChatbotConfirmation.create({
     confirmationId: crypto.randomUUID(),
     userId,

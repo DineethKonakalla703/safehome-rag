@@ -32,25 +32,43 @@ const INDIAN_PHONE_RE = /(?:\+91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g;
 const INTL_PHONE_RE = /\+\d{1,3}[\s.-]?\(?\d{2,4}\)?[\s.-]?\d{3,4}[\s.-]?\d{3,4}\b/g;
 const SPACED_PHONE_RE = /(?<!\d)(?:\(\d{3}\)\s*\d{3}[-.\s]\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})(?!\d)/g;
 
+const VAULT_OR_REDACTED_RE = /^\[\[(?:PII|REDACTED)_[A-Z0-9_]+\]\]$|^\[REDACTED(?:_[A-Z]+)?\]$/;
+
+/**
+ * Shared pattern walker that preserves date-only strings, ISO timestamps, and maintenance IDs
+ * while invoking `onMatch(kind, rawValue, labelPrefix)` for each sensitive span.
+ */
+export function transformSensitiveText(input, onMatch) {
+  if (typeof input !== 'string') return input;
+
+  return input
+    .replace(JWT_TOKEN_RE, (m) => onMatch('TOKEN', m))
+    .replace(EMAIL_RE, (m) => onMatch('EMAIL', m))
+    .replace(UPI_HANDLE_RE, (m) => onMatch('UPI', m))
+    .replace(INDIAN_PHONE_RE, (m) => onMatch('PHONE', m))
+    .replace(INTL_PHONE_RE, (m) => (DATE_ONLY_OR_ISO_RE.test(m.trim()) ? m : onMatch('PHONE', m)))
+    .replace(SPACED_PHONE_RE, (m) => (DATE_ONLY_OR_ISO_RE.test(m.trim()) ? m : onMatch('PHONE', m)))
+    .replace(LABELED_PII_RE, (full, val) => {
+      const trimmedVal = String(val || '').trim();
+      if (!trimmedVal || VAULT_OR_REDACTED_RE.test(trimmedVal)) return full;
+      const label = full.split(/[:=]/)[0];
+      return `${label}: ${onMatch('TEXT', trimmedVal, label)}`;
+    });
+}
+
 /**
  * Pattern-based PII redaction for untrusted text.
  * Preserves date-only strings (e.g. 2026-12-20, 20/12/2026), ISO timestamps, and maintenance IDs
  * (TK001, APT001, A-101, BILL012). Pattern matching alone is defense-in-depth alongside schema allowlists.
  */
 export function redactPiiText(input) {
-  if (typeof input !== 'string') return input;
-
-  return input
-    .replace(JWT_TOKEN_RE, '[REDACTED_TOKEN]')
-    .replace(EMAIL_RE, '[REDACTED_EMAIL]')
-    .replace(UPI_HANDLE_RE, '[REDACTED_UPI]')
-    .replace(INDIAN_PHONE_RE, '[REDACTED_PHONE]')
-    .replace(INTL_PHONE_RE, (match) => (DATE_ONLY_OR_ISO_RE.test(match.trim()) ? match : '[REDACTED_PHONE]'))
-    .replace(SPACED_PHONE_RE, (match) => (DATE_ONLY_OR_ISO_RE.test(match.trim()) ? match : '[REDACTED_PHONE]'))
-    .replace(LABELED_PII_RE, (full, _val) => {
-      const label = full.split(/[:=]/)[0];
-      return `${label}: [REDACTED]`;
-    });
+  return transformSensitiveText(input, (kind) => {
+    if (kind === 'TOKEN') return '[REDACTED_TOKEN]';
+    if (kind === 'EMAIL') return '[REDACTED_EMAIL]';
+    if (kind === 'UPI') return '[REDACTED_UPI]';
+    if (kind === 'PHONE') return '[REDACTED_PHONE]';
+    return '[REDACTED]';
+  });
 }
 
 /**

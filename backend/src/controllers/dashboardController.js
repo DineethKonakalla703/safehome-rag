@@ -16,10 +16,12 @@ export const mainAdminDashboard = asyncHandler(async (req, res) => {
 });
 
 export const blockAdminDashboard = asyncHandler(async (req, res) => {
-  if (req.user.role === 'BLOCK_SUB_ADMIN' && req.user.blockId !== req.params.blockId) throw new AppError(403, 'You can only view your assigned block.');
   const block = await Block.findOne({ blockId: req.params.blockId }).lean();
   if (!block) throw new AppError(404, 'Block not found.');
-  const filter = { blockId: block.blockId };
+  if (req.user.role === 'BLOCK_SUB_ADMIN' && (req.user.blockId !== req.params.blockId || block.communityId !== req.user.communityId)) {
+    throw new AppError(403, 'You can only view your assigned block.');
+  }
+  const filter = { communityId: block.communityId, blockId: block.blockId };
   const [blockResidents, blockTickets, openComplaints, highRiskTickets, pendingBills, recent, slaRiskTickets, collectiveIncidents, pendingHumanReview] = await Promise.all([
     User.countDocuments({ ...filter, role: 'RESIDENT' }), Ticket.countDocuments(filter), Ticket.countDocuments({ ...filter, status: openFilter }), Ticket.countDocuments({ ...filter, $or: [{ safetyRisk: true }, { 'aiAnalysis.safetyRisk': true }] }), Bill.countDocuments({ ...filter, paymentStatus: 'Pending' }), Ticket.find(filter).sort({ createdAt: -1 }).limit(5), Ticket.countDocuments({ ...filter, 'slaPrediction.riskLevel': { $in: ['High', 'Critical'] } }), Incident.countDocuments({ ...filter, status: { $ne: 'Resolved' } }), Ticket.countDocuments({ ...filter, 'aiAnalysis.humanApprovalRequired': true, 'aiAnalysis.reviewedByHuman': { $ne: true } }),
   ]);

@@ -19,6 +19,7 @@ const schema = new mongoose.Schema({
   residentId: { type: String, required: true, index: true },
   apartmentId: { type: String, required: true },
   blockId: { type: String, required: true, index: true },
+  communityId: { type: String, default: null, index: true },
   vehicleNumber: { type: String, default: null },
   entryTime: { type: Date, default: null },
   exitTime: { type: Date, default: null },

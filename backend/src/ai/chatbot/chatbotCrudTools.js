@@ -28,7 +28,16 @@ const need = (entities, fields) => {
 
 const result = (message, data) => ({ executed: true, message, data });
 
-function assertBlockAccess(user, targetBlockId, message = 'Target record is outside your assigned block.') {
+function assertCommunityAccess(user, targetCommunityId, message = 'Target record is outside your community.') {
+  if (user.role !== 'MAIN_ADMIN' && targetCommunityId !== user.communityId) {
+    throw new AppError(403, message);
+  }
+}
+
+function assertBlockAccess(user, targetBlockId, targetCommunityId = null, message = 'Target record is outside your assigned block.') {
+  if (targetCommunityId !== null && targetCommunityId !== undefined) {
+    assertCommunityAccess(user, targetCommunityId);
+  }
   if (user.role === 'BLOCK_SUB_ADMIN' && targetBlockId !== user.blockId) {
     throw new AppError(403, message);
   }
@@ -102,15 +111,22 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
     need(entities, ['title', 'message']);
     const noticeId = await nextPublicId(Notice, 'noticeId', 'NT');
     const targetBlockId = user.role === 'BLOCK_SUB_ADMIN' ? user.blockId : entities.blockId || null;
+    let targetCommunityId = user.role === 'MAIN_ADMIN' ? entities.communityId || user.communityId : user.communityId;
     if (targetBlockId) {
-      const blockExists = await Block.exists({ blockId: targetBlockId });
-      if (!blockExists) throw new AppError(404, 'Target block not found.');
+      const block = await Block.findOne({ blockId: targetBlockId }).select('blockId communityId').lean();
+      if (!block) throw new AppError(404, 'Target block not found.');
+      if (targetCommunityId && block.communityId !== targetCommunityId) {
+        throw new AppError(403, 'Target block belongs to another community.');
+      }
+      targetCommunityId = block.communityId;
     }
+    assertCommunityAccess(user, targetCommunityId, 'Notice cannot target another community.');
     const record = await Notice.create({
       noticeId,
       title: entities.title,
       message: entities.message,
       targetType: user.role === 'BLOCK_SUB_ADMIN' ? 'Block' : entities.targetType || 'Community',
+      communityId: targetCommunityId,
       blockId: targetBlockId,
       createdBy: user.userId,
     });
@@ -131,7 +147,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
     need(entities, ['ticketId']);
     const ticket = await Ticket.findOne({ ticketId: entities.ticketId });
     if (!ticket) throw new AppError(404, 'Ticket not found.');
-    assertBlockAccess(user, ticket.blockId, 'Ticket is outside your block.');
+    assertBlockAccess(user, ticket.blockId, ticket.communityId, 'Ticket is outside your block.');
     if (await Bill.exists({ ticketId: ticket.ticketId })) {
       throw new AppError(409, 'A bill already exists for this ticket.');
     }
@@ -178,6 +194,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
     need({ residentId }, ['residentId']);
     const resident = await User.findOne({ userId: residentId, role: 'RESIDENT' });
     if (!resident) throw new AppError(404, 'Resident not found.');
+    assertCommunityAccess(user, resident.communityId, 'Resident belongs to another community.');
     if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role) && resident.blockId !== user.blockId) {
       throw new AppError(403, 'Resident is outside your assigned block.');
     }
@@ -190,6 +207,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
       residentId,
       apartmentId: resident.apartmentId,
       blockId: resident.blockId,
+      communityId: resident.communityId,
       status: 'Pending',
     });
     await writeAudit({
@@ -230,7 +248,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
     if (user.role === 'TECHNICIAN' && ticket.assignedTechnicianId !== user.technicianId) {
       throw new AppError(403, 'Ticket is not assigned to you.');
     }
-    assertBlockAccess(user, ticket.blockId, 'Ticket is outside your block.');
+    assertBlockAccess(user, ticket.blockId, ticket.communityId, 'Ticket is outside your block.');
     ticket.status = entities.status;
     if (entities.status === 'Resolved') ticket.resolvedAt = new Date();
     if (entities.status === 'Closed') ticket.closedAt = new Date();
@@ -256,7 +274,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
       Technician.findOne({ technicianId: entities.technicianId }),
     ]);
     if (!ticket || !tech) throw new AppError(404, 'Ticket or technician not found.');
-    assertBlockAccess(user, ticket.blockId, 'Ticket is outside your block.');
+    assertBlockAccess(user, ticket.blockId, ticket.communityId, 'Ticket is outside your block.');
     if (tech.communityId !== ticket.communityId || (tech.blockId && tech.blockId !== ticket.blockId)) {
       throw new AppError(400, 'Technician is not assigned to this ticket location.');
     }
@@ -323,7 +341,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
       throw new AppError(403, 'You are not authorized to onboard residents.');
     }
     need(entities, ['name', 'email', 'phone', 'apartmentId', 'blockId']);
-    assertBlockAccess(user, entities.blockId, 'Cannot onboard residents outside your assigned block.');
+    assertBlockAccess(user, entities.blockId, null, 'Cannot onboard residents outside your assigned block.');
 
     const cleanEmail = String(entities.email).toLowerCase().trim();
     if (await User.exists({ email: cleanEmail })) {
@@ -333,6 +351,7 @@ export async function executeChatbotCrud({ intent, entities = {}, user }) {
     if (!apartment) {
       throw new AppError(400, 'Apartment not found in the specified block.');
     }
+    assertCommunityAccess(user, apartment.communityId, 'Apartment belongs to another community.');
 
     const userId = await nextPublicId(User, 'userId', 'U');
     const temporaryPassword = `Safe@${crypto.randomBytes(12).toString('base64url')}1`;

@@ -11,8 +11,11 @@ import { AppError, asyncHandler, created, nextPublicId, ok, requireFields } from
 import { createResourceController } from './resourceController.js';
 
 const MANAGERS = ['MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER'];
-// Block-level users see their block's records plus community-wide (blockId null) ones.
-const blockOrGlobal = (user) => ({ $or: [{ blockId: user.blockId }, { blockId: null }] });
+// Block-level users see their block's records plus community-wide (blockId null) ones strictly inside their own community.
+const blockOrGlobal = (user) => ({
+  communityId: user.communityId || '__none__',
+  $or: [{ blockId: user.blockId || '__none__' }, { blockId: null }],
+});
 
 // ---------------- Staff & domestic help ----------------
 const staffFilter = (user) => {
@@ -87,8 +90,16 @@ export const ledgerController = {
 export const accountsSummary = asyncHandler(async (req, res) => {
   const months = Math.min(24, Math.max(1, Number(req.query.months) || 6));
   const since = new Date(); since.setMonth(since.getMonth() - (months - 1)); since.setDate(1); since.setHours(0, 0, 0, 0);
-  const ledgerScope = ['MAIN_ADMIN', 'FACILITY_MANAGER', 'RESIDENT'].includes(req.user.role) ? {} : blockOrGlobal(req.user);
-  const billScope = req.user.role === 'RESIDENT' ? {} : scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' });
+  const ledgerScope =
+    req.user.role === 'MAIN_ADMIN'
+      ? {}
+      : req.user.role === 'FACILITY_MANAGER'
+      ? { communityId: req.user.communityId || '__none__' }
+      : blockOrGlobal(req.user);
+  const billScope =
+    req.user.role === 'RESIDENT'
+      ? { residentId: req.user.userId, communityId: req.user.communityId || '__none__' }
+      : scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' });
   const [entries, bills] = await Promise.all([LedgerEntry.find(ledgerScope).lean(), Bill.find(billScope).lean()]);
   // Local calendar month (not UTC) so entries land in the month users see.
   const monthKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
@@ -124,7 +135,12 @@ export const accountsSummary = asyncHandler(async (req, res) => {
 });
 
 // ---------------- Polls & voting ----------------
-const pollFilter = (user) => (['MAIN_ADMIN', 'FACILITY_MANAGER'].includes(user.role) ? {} : ['BLOCK_SUB_ADMIN', 'RESIDENT', 'SECURITY'].includes(user.role) ? blockOrGlobal(user) : { _id: null });
+const pollFilter = (user) => {
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
+  if (['BLOCK_SUB_ADMIN', 'RESIDENT', 'SECURITY'].includes(user.role)) return blockOrGlobal(user);
+  return { _id: null };
+};
 const isClosed = (poll) => poll.status === 'Closed' || (poll.closesAt && new Date(poll.closesAt) < new Date());
 function serializePoll(poll, user) {
   const counts = Object.fromEntries(poll.options.map((o) => [o.optionId, 0]));
@@ -205,7 +221,12 @@ export const votePoll = asyncHandler(async (req, res) => {
 
 // ---------------- Events & calendar ----------------
 const eventBase = createResourceController({ Model: CommunityEvent, idField: 'eventId', prefix: 'EVT', required: ['title', 'startAt'], scope: { blockField: 'blockId', includeGlobalRecords: true }, sort: { startAt: 1 } });
-const eventFilter = (user) => (['MAIN_ADMIN', 'FACILITY_MANAGER'].includes(user.role) ? {} : ['BLOCK_SUB_ADMIN', 'RESIDENT', 'SECURITY'].includes(user.role) ? blockOrGlobal(user) : { _id: null });
+const eventFilter = (user) => {
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
+  if (['BLOCK_SUB_ADMIN', 'RESIDENT', 'SECURITY'].includes(user.role)) return blockOrGlobal(user);
+  return { _id: null };
+};
 const serializeEvent = (event, user) => {
   const rsvps = event.rsvps || [];
   const going = rsvps.filter((r) => r.response === 'Going');
@@ -242,7 +263,8 @@ export const rsvpEvent = asyncHandler(async (req, res) => {
 
 // ---------------- Emergency SOS ----------------
 const sosFilter = (user) => {
-  if (['MAIN_ADMIN', 'FACILITY_MANAGER'].includes(user.role)) return {};
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
   if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) return blockOrGlobal(user);
   return { raisedBy: user.userId };
 };
@@ -260,7 +282,7 @@ export const raiseSos = asyncHandler(async (req, res) => {
   const where = [alert.apartmentId && `apartment ${alert.apartmentId}`, alert.blockId && `block ${alert.blockId}`, alert.location].filter(Boolean).join(', ') || 'location not given';
   // Sequential: notification IDs are allocated sequentially, so parallel inserts would collide.
   for (const role of ['SECURITY', 'MAIN_ADMIN', 'BLOCK_SUB_ADMIN', 'FACILITY_MANAGER']) {
-    await createSystemNotification({ role, title: `SOS ${alertId}: ${emergencyType}`, message: `${req.user.name} needs help (${where}). ${alert.message}`.trim(), type: 'SOS', entityType: 'SosAlert', entityId: alertId });
+    await createSystemNotification({ role, communityId: req.user.communityId || null, blockId: req.user.blockId || null, title: `SOS ${alertId}: ${emergencyType}`, message: `${req.user.name} needs help (${where}). ${alert.message}`.trim(), type: 'SOS', entityType: 'SosAlert', entityId: alertId });
   }
   await writeAudit({ action: 'SOS_RAISED', entityType: 'SosAlert', entityId: alertId, actorId: req.user.userId, message: `${emergencyType} SOS raised (${where}).` });
   created(res, alert);

@@ -13,7 +13,8 @@ import {
   rejectConfirmation,
 } from '../chatbot/confirmationStore.js';
 import { inspectPromptInjection, redactForLlm, redactPiiText } from '../security/piiRedactor.js';
-import { PAGES, catalogText } from './catalog.js';
+import { resolvePiiArguments, tokenizePiiInput } from '../security/piiVault.js';
+import { PAGES, RESOURCES, catalogText } from './catalog.js';
 import {
   TOOL_DEFINITIONS,
   describeToolCall,
@@ -22,6 +23,7 @@ import {
   precheckTool,
   toolIsDestructive,
   toolNeedsApproval,
+  validateResolvedToolArguments,
 } from './tools.js';
 
 const MAX_STEPS = () => Math.max(2, Number(process.env.AGENT_MAX_STEPS || 20));
@@ -60,6 +62,7 @@ How to work:
 - Act, don't describe. If the user asks for something you can do with tools, do it. Chain several tools when needed.
 - Never invent ids, names, or numbers. Look them up with query_records / get_record.
 - Changes (create / update / delete / workflow actions) are shown to the user as a server-verified approval card before they run.
+- Privacy placeholders like [[PII_PHONE_xxxxxxxx]] or [[PII_EMAIL_xxxxxxxx]] represent protected user inputs. Pass those exact placeholders unchanged into tool fields (never rewrite them as [REDACTED_*] or fake values). For password resets, credential changes, or unsupported sensitive forms, use navigate to open the CRM page instead.
 - Bulk setup: plan it as ONE bulk_build call with a nested tree, not many create_record calls.
 - Use navigate to take the user to the relevant screen when appropriate.
 - For questions about rules, procedures, safety or how-to, use run_action knowledge_query.
@@ -111,12 +114,16 @@ async function loadSession(user, sessionId) {
   });
 }
 
-async function runTool(ctx, block) {
-  const label = describeToolCall(block.name, block.input);
+async function runTool(ctx, block, { labelOverride = null, alreadyResolved = false } = {}) {
+  const safeInput = block.input || {};
+  const label = labelOverride || redactPiiText(describeToolCall(block.name, safeInput));
   ctx.emit?.('step', { id: block.id, tool: block.name, label, status: 'running' });
   ctx.currentToolId = block.id;
   try {
-    const result = await executeTool(ctx, block.name, block.input);
+    const executionInput = alreadyResolved
+      ? safeInput
+      : resolvePiiArguments(safeInput, { userId: ctx.user?.userId, sessionId: ctx.sessionId, contextKey: 'agent' });
+    const result = await executeTool(ctx, block.name, executionInput);
     const sanitized = redactForLlm(result ?? { ok: true });
     ctx.emit?.('step', { id: block.id, tool: block.name, label, status: 'done' });
     ctx.steps.push({ tool: block.name, label, status: 'done' });
@@ -126,12 +133,13 @@ async function runTool(ctx, block) {
       content: JSON.stringify(sanitized).slice(0, 24000),
     };
   } catch (error) {
-    ctx.emit?.('step', { id: block.id, tool: block.name, label, status: 'error', error: error.message });
-    ctx.steps.push({ tool: block.name, label, status: 'error', error: error.message });
+    const safeMessage = redactPiiText(error.message || 'Tool execution failed.');
+    ctx.emit?.('step', { id: block.id, tool: block.name, label, status: 'error', error: safeMessage });
+    ctx.steps.push({ tool: block.name, label, status: 'error', error: safeMessage });
     return {
       type: 'tool_result',
       tool_use_id: block.id,
-      content: `Error: ${error.message}`,
+      content: `Error: ${safeMessage}`,
       is_error: true,
     };
   }
@@ -238,12 +246,32 @@ async function loop(ctx, session, messages, { anthropicClient = null } = {}) {
     if (needApproval.length) {
       const items = [];
       for (const b of needApproval) {
-        const label = describeToolCall(b.name, b.input);
+        let resolvedInput;
+        try {
+          resolvedInput = resolvePiiArguments(b.input || {}, {
+            userId: ctx.user.userId,
+            sessionId: session.sessionId,
+            contextKey: 'agent',
+          });
+          validateResolvedToolArguments(b.name, resolvedInput);
+        } catch (err) {
+          const formPage = RESOURCES[b.input?.resource]?.page;
+          const hint = formPage ? ` Direct the user to ${formPage} if manual entry is needed.` : '';
+          const safeErr = `${redactPiiText(err.message)}${hint}`;
+          const safeLabel = redactPiiText(describeToolCall(b.name, b.input));
+          ctx.emit?.('step', { id: b.id, tool: b.name, label: safeLabel, status: 'error', error: safeErr });
+          ctx.steps.push({ tool: b.name, label: safeLabel, status: 'error', error: safeErr });
+          results.push({ type: 'tool_result', tool_use_id: b.id, content: `Error: ${safeErr}`, is_error: true });
+          continue;
+        }
+
+        const label = redactPiiText(describeToolCall(b.name, b.input));
+        // Bind approval hash cryptographically to resolved arguments while storing only opaque tokens in DB/UI traces.
         const argsHash = hashOperationPayload({
           intent: 'AGENT_TOOL',
           toolName: b.name,
           actionKey: b.input?.action || b.input?.resource || null,
-          entities: b.input || {},
+          entities: resolvedInput || {},
         });
         const conf = await createConfirmation({
           userId: ctx.user.userId,
@@ -253,6 +281,7 @@ async function loop(ctx, session, messages, { anthropicClient = null } = {}) {
           toolName: b.name,
           actionKey: b.input?.action || b.input?.resource || null,
           entities: b.input || {},
+          argsHashOverride: argsHash,
           summary: label,
           ttlMinutes: APPROVAL_TTL_MINUTES,
         });
@@ -277,14 +306,16 @@ async function loop(ctx, session, messages, { anthropicClient = null } = {}) {
         }
         items.push(item);
       }
-      session.pendingJson = JSON.stringify({
-        results,
-        items,
-        createdAt: Date.now(),
-        expiresAt: items[0]?.expiresAt,
-      });
-      ctx.emit?.('confirm', { items });
-      return { status: 'awaiting_approval', text: textParts.join('\n\n'), items };
+      if (items.length) {
+        session.pendingJson = JSON.stringify({
+          results,
+          items,
+          createdAt: Date.now(),
+          expiresAt: items[0]?.expiresAt,
+        });
+        ctx.emit?.('confirm', { items });
+        return { status: 'awaiting_approval', text: textParts.join('\n\n'), items };
+      }
     }
 
     messages.push({ role: 'user', content: results });
@@ -317,6 +348,7 @@ export async function runAgentTurn({
   const pending = parse(session.pendingJson, null);
   const ctx = {
     user,
+    sessionId: session.sessionId,
     authorization,
     baseUrl,
     requestId,
@@ -353,14 +385,22 @@ export async function runAgentTurn({
           throw new AppError(409, 'Confirmation identifier mismatch.');
         }
 
-        const expectedHash =
-          item.argsHash ||
-          hashOperationPayload({
-            intent: 'AGENT_TOOL',
-            toolName: item.tool,
-            actionKey: item.input?.action || item.input?.resource || null,
-            entities: item.input || {},
-          });
+        const resolvedInput = resolvePiiArguments(item.input || {}, {
+          userId: freshUser.userId,
+          sessionId: session.sessionId,
+          contextKey: 'agent',
+        });
+        validateResolvedToolArguments(item.tool, resolvedInput);
+
+        const expectedHash = hashOperationPayload({
+          intent: 'AGENT_TOOL',
+          toolName: item.tool,
+          actionKey: item.input?.action || item.input?.resource || null,
+          entities: resolvedInput || {},
+        });
+        if (item.argsHash && expectedHash !== item.argsHash) {
+          throw new AppError(409, 'Approval integrity check failed: resolved payload does not match confirmed signature.');
+        }
 
         const claimed = await claimConfirmation({
           confirmationId: item.confirmationId,
@@ -378,7 +418,11 @@ export async function runAgentTurn({
           continue;
         }
 
-        const toolResult = await runTool(ctx, { id: item.id, name: item.tool, input: item.input });
+        const toolResult = await runTool(
+          ctx,
+          { id: item.id, name: item.tool, input: resolvedInput },
+          { labelOverride: item.label, alreadyResolved: true }
+        );
         await finalizeConfirmation(claimed.confirmationId, {
           success: !toolResult.is_error,
           result: toolResult.is_error ? null : { completed: true },
@@ -426,15 +470,19 @@ export async function runAgentTurn({
   }
 
   if (userText) {
-    const llmSafeUserText = redactPiiText(userText);
+    const { text: llmSafeUserText } = tokenizePiiInput(userText, {
+      userId: ctx.user.userId,
+      sessionId: session.sessionId,
+      contextKey: 'agent',
+    });
     userContent.push({ type: 'text', text: llmSafeUserText });
     session.transcript.push({
       role: 'user',
-      text: kind === 'briefing' ? 'Start-of-session briefing' : userText,
+      text: kind === 'briefing' ? 'Start-of-session briefing' : llmSafeUserText,
       at: new Date(),
     });
     if (!messages.length || session.title === 'AI copilot') {
-      session.title = (kind === 'briefing' ? 'Briefing' : userText).slice(0, 80);
+      session.title = (kind === 'briefing' ? 'Briefing' : llmSafeUserText).slice(0, 80);
     }
   }
   messages.push({ role: 'user', content: userContent });

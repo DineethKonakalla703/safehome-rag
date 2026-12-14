@@ -40,9 +40,9 @@ Executed via [`runAppAbstentionEval.js`](../backend/research/app_abstention_eval
 
 | Split | Pre-Abstention Retrieval (`before`) | Post-`0.45` Retrieval (`after`) | Answerable Coverage | Answerable False-Refusal Rate (`FNR`) | Unanswerable False-Positive Rate (`FPR`) | Mean App Latency |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Dev (`N=36` ans / `4` unans)** | `P@1=0.9444`, `Rec@5=0.9769`, `nDCG@5=0.9606` | `P@1=0.7778`, `Rec@5=0.7639`, `nDCG@5=0.7670` | **77.78%** (`28/36`) | **22.22%** (`8/36`) | **0.00%** (`0/4`) | 20.807 ms |
-| **Held-Out (`N=72` ans / `8` unans)** | `P@1=0.9722`, `Rec@5=0.9954`, `nDCG@5=0.9809` | `P@1=0.7083`, `Rec@5=0.6991`, `nDCG@5=0.7010` | **70.83%** (`51/72`) | **29.17%** (`21/72`) | **0.00%** (`0/8`) | 19.05 ms |
+| **Dev (`N=36` ans / `4` unans)** | `P@1=0.9444`, `Rec@5=0.9769`, `nDCG@5=0.9606` | `P@1=0.7778`, `Rec@5=0.7639`, `nDCG@5=0.7670` | **77.78%** (`28/36`) | **22.22%** (`8/36`) | **0.00%** (`0/4`) | 12.973 ms |
+| **Held-Out (`N=72` ans / `8` unans)** | `P@1=0.9722`, `Rec@5=0.9954`, `nDCG@5=0.9809` | `P@1=0.7083`, `Rec@5=0.6991`, `nDCG@5=0.7010` | **70.83%** (`51/72`) | **29.17%** (`21/72`) | **0.00%** (`0/8`) | 12.551 ms |
 
 - **Cross-Block Secret Isolation:** `crossBlockSecretLeaked = false` (`KDOC_B_RESTRICTED` blocked 100%).
-- **Unanswerable Behavior Verified:** `12/12` unanswerable queries returned `{ abstained: true, answerMode: 'ABSTAINED', sources: [] }`.
+- **Unanswerable Behavior Verified (Reported Separately & Combined):** **`4 / 4`** dev unanswerable queries (`0/4` = `0.00%` FPR) + **`8 / 8`** held-out unanswerable queries (`0/8` = `0.00%` FPR) (`12 / 12` combined) returned `{ abstained: true, answerMode: 'ABSTAINED', sources: [] }`.
 - **Empirical Tradeoff Explanation:** On pre-chunked passages (`corpus.json`), cutoff `0.45` gave `13.89%` dev / `18.06%` held-out false refusal. When `ingestKnowledgeDocument` chunks whole multi-paragraph documents at `maxLength=750`, longer merged passages dilute sentence cosine similarity slightly (`all-MiniLM-L6-v2`), increasing `0.45` answerable false refusal to `22.22%` dev / `29.17%` held-out while keeping unanswerable false positives at **`0%`**. Operators can tune `RAG_ABSTENTION_THRESHOLD` (e.g. `0.40` vs `0.45`) explicitly depending on precision vs recall tolerance.

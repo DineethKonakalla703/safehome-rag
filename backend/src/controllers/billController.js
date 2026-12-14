@@ -154,12 +154,45 @@ export const residentBills = asyncHandler(async (req, res) => {
   ok(res, await decorateBills(records));
 });
 
-export const createCheckoutOrder = asyncHandler(async (req, res) => {
-  const bill = await Bill.findOne({ billId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' }) });
-  if (!bill) throw new AppError(404, 'Bill not found.');
-  if (bill.paymentStatus === 'Paid') throw new AppError(400, 'This bill has already been settled.');
+function buildReusedCheckoutResponse({ attempt, bill, targetMode }) {
+  if (targetMode === 'simulation') {
+    const simulatedPaymentId = `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
+    const simulationSignature = signSimulationPayment(attempt.orderId, simulatedPaymentId);
+    return {
+      orderId: attempt.orderId,
+      amount: attempt.amountPaise,
+      currency: attempt.currency,
+      keyId: 'rzp_test_safehome_simulation',
+      isLiveGateway: false,
+      isSimulation: true,
+      reusedOrder: true,
+      simulatedPaymentId,
+      simulationSignature,
+      billId: bill.billId,
+      totalAmount: bill.totalAmount,
+      taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
+    };
+  }
+  return {
+    orderId: attempt.orderId,
+    amount: attempt.amountPaise,
+    currency: attempt.currency,
+    keyId: process.env.RAZORPAY_KEY_ID,
+    isLiveGateway: true,
+    reusedOrder: true,
+    billId: bill.billId,
+    totalAmount: bill.totalAmount,
+    taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
+  };
+}
 
-  const amountPaise = Math.round((bill.totalAmount || 0) * 100);
+export const createCheckoutOrder = asyncHandler(async (req, res) => {
+  const scope = scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' });
+  const initialBill = await Bill.findOne({ billId: req.params.id, ...scope }).lean();
+  if (!initialBill) throw new AppError(404, 'Bill not found.');
+  if (initialBill.paymentStatus === 'Paid') throw new AppError(400, 'This bill has already been settled.');
+
+  const amountPaise = Math.round((initialBill.totalAmount || 0) * 100);
   if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
     throw new AppError(400, 'Bill amount must be greater than zero to initiate payment.');
   }
@@ -168,81 +201,123 @@ export const createCheckoutOrder = asyncHandler(async (req, res) => {
   const simEnabled = !isLive && isPaymentSimulationEnabled();
   const targetMode = isLive ? 'live' : 'simulation';
   const forceNewOrder = req.body?.forceNewOrder === true;
+  const rawIdemp = req.headers['idempotency-key'] || req.body?.idempotencyKey;
+  const idempotencyKey = rawIdemp ? String(rawIdemp).trim().slice(0, 128) : null;
 
   if (!isLive && !simEnabled) {
     throw new AppError(503, 'Online payment gateway is not configured.');
   }
 
-  // Reuse an existing valid unpaid order unless the caller explicitly requests a fresh attempt.
-  if (!forceNewOrder) {
-    const existingAttempt = await PaymentAttempt.findOne({
-      billId: bill.billId,
-      status: 'Created',
-      amountPaise,
-      mode: targetMode,
-    })
-      .sort({ createdAt: -1 })
-      .lean();
+  // Acquire short-lived per-bill atomic checkout lease so concurrent requests serialize cleanly.
+  const lockToken = crypto.randomUUID();
+  const deadlineMs = Date.now() + 3000;
+  let acquiredBill = null;
 
-    if (existingAttempt) {
-      if (!bill.orderId) {
-        bill.orderId = existingAttempt.orderId;
-        await bill.save();
+  while (!acquiredBill && Date.now() < deadlineMs) {
+    const now = new Date();
+    acquiredBill = await Bill.findOneAndUpdate(
+      {
+        billId: initialBill.billId,
+        ...scope,
+        paymentStatus: { $ne: 'Paid' },
+        $or: [{ checkoutLockExpiresAt: null }, { checkoutLockExpiresAt: { $lte: now } }],
+      },
+      {
+        $set: {
+          checkoutLockToken: lockToken,
+          checkoutLockExpiresAt: new Date(now.getTime() + 15000),
+        },
+      },
+      { new: true }
+    );
+
+    if (acquiredBill) break;
+
+    const latestBill = await Bill.findOne({ billId: initialBill.billId, ...scope }).lean();
+    if (!latestBill) throw new AppError(404, 'Bill not found.');
+    if (latestBill.paymentStatus === 'Paid') throw new AppError(400, 'This bill has already been settled.');
+
+    if (idempotencyKey) {
+      const idempAttempt = await PaymentAttempt.findOne({ billId: initialBill.billId, idempotencyKey }).lean();
+      if (idempAttempt) {
+        return ok(res, buildReusedCheckoutResponse({ attempt: idempAttempt, bill: latestBill, targetMode }));
       }
-      if (targetMode === 'simulation') {
-        const simulatedPaymentId = `pay_sim_${crypto.randomBytes(8).toString('hex')}`;
-        const simulationSignature = signSimulationPayment(existingAttempt.orderId, simulatedPaymentId);
-        return ok(res, {
-          orderId: existingAttempt.orderId,
-          amount: existingAttempt.amountPaise,
-          currency: existingAttempt.currency,
-          keyId: 'rzp_test_safehome_simulation',
-          isLiveGateway: false,
-          isSimulation: true,
-          reusedOrder: true,
-          simulatedPaymentId,
-          simulationSignature,
-          billId: bill.billId,
-          totalAmount: bill.totalAmount,
-          taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
-        });
+    } else if (!forceNewOrder) {
+      const activeAttempt = await PaymentAttempt.findOne({
+        billId: initialBill.billId,
+        status: 'Created',
+        amountPaise,
+        mode: targetMode,
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+      if (activeAttempt) {
+        return ok(res, buildReusedCheckoutResponse({ attempt: activeAttempt, bill: latestBill, targetMode }));
       }
-      return ok(res, {
-        orderId: existingAttempt.orderId,
-        amount: existingAttempt.amountPaise,
-        currency: existingAttempt.currency,
-        keyId: process.env.RAZORPAY_KEY_ID,
-        isLiveGateway: true,
-        reusedOrder: true,
-        billId: bill.billId,
-        totalAmount: bill.totalAmount,
-        taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
-      });
     }
+
+    await new Promise((r) => setTimeout(r, 30));
   }
 
-  const orderData = await createPaymentOrder(bill);
-  const attemptId = await nextPublicId(PaymentAttempt, 'attemptId', 'PA');
-  await PaymentAttempt.create({
-    attemptId,
-    billId: bill.billId,
-    residentId: bill.residentId,
-    orderId: orderData.orderId,
-    amountPaise: orderData.amount,
-    currency: orderData.currency || 'INR',
-    mode: orderData.isSimulation ? 'simulation' : 'live',
-    status: 'Created',
-  });
+  if (!acquiredBill) {
+    throw new AppError(409, 'Another checkout attempt is currently in progress for this bill. Please retry.');
+  }
 
-  bill.orderId = orderData.orderId;
-  await bill.save();
+  try {
+    if (idempotencyKey) {
+      const idempAttempt = await PaymentAttempt.findOne({ billId: acquiredBill.billId, idempotencyKey }).lean();
+      if (idempAttempt) {
+        return ok(res, buildReusedCheckoutResponse({ attempt: idempAttempt, bill: acquiredBill, targetMode }));
+      }
+    }
 
-  ok(res, {
-    ...orderData,
-    billId: bill.billId,
-    totalAmount: bill.totalAmount,
-    taxBreakdown: calculateTaxBreakdown(bill.totalAmount),
-  });
+    if (!forceNewOrder) {
+      const existingAttempt = await PaymentAttempt.findOne({
+        billId: acquiredBill.billId,
+        status: 'Created',
+        amountPaise,
+        mode: targetMode,
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (existingAttempt) {
+        if (!acquiredBill.orderId) {
+          await Bill.updateOne({ billId: acquiredBill.billId }, { $set: { orderId: existingAttempt.orderId } });
+        }
+        return ok(res, buildReusedCheckoutResponse({ attempt: existingAttempt, bill: acquiredBill, targetMode }));
+      }
+    }
+
+    const orderData = await createPaymentOrder(acquiredBill);
+    const attemptId = `PA_${Date.now().toString(36).toUpperCase()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    await PaymentAttempt.create({
+      attemptId,
+      billId: acquiredBill.billId,
+      residentId: acquiredBill.residentId,
+      communityId: acquiredBill.communityId,
+      orderId: orderData.orderId,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+      amountPaise: orderData.amount,
+      currency: orderData.currency || 'INR',
+      mode: orderData.isSimulation ? 'simulation' : 'live',
+      status: 'Created',
+    });
+
+    await Bill.updateOne({ billId: acquiredBill.billId }, { $set: { orderId: orderData.orderId } });
+
+    return ok(res, {
+      ...orderData,
+      billId: acquiredBill.billId,
+      totalAmount: acquiredBill.totalAmount,
+      taxBreakdown: calculateTaxBreakdown(acquiredBill.totalAmount),
+    });
+  } finally {
+    await Bill.updateOne(
+      { billId: initialBill.billId, checkoutLockToken: lockToken },
+      { $set: { checkoutLockToken: null, checkoutLockExpiresAt: null } }
+    );
+  }
 });
 
 export const verifyCheckoutPayment = asyncHandler(async (req, res) => {

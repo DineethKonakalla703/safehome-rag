@@ -19,7 +19,12 @@ import { runAgentTurn } from '../ai/agent/agentRunner.js';
 import { knowledgeGraphPipeline } from '../ai/graph/knowledgeGraphPipeline.js';
 import { evaluateRetrievalAbstention, retrieveKnowledge } from '../ai/rag/retriever.js';
 import { minimizeCrmRecord, redactPiiText } from '../ai/security/piiRedactor.js';
-import { clearTestAuthDeliverySink, registerTestAuthDeliverySink } from '../services/authDeliveryService.js';
+import {
+  clearAuthDeliveryAdapter,
+  clearTestAuthDeliverySink,
+  registerAuthDeliveryAdapter,
+  registerTestAuthDeliverySink,
+} from '../services/authDeliveryService.js';
 import {
   assertSafePaymentStartupConfig,
   isPaymentSimulationEnabled,
@@ -116,52 +121,61 @@ test('F1: Experimental graph endpoints disabled by default, ingestion does not p
 test('F2 (Password Reset & Invite): Never leaks reset tokens or temp passwords in development/production/test', async () => {
   const delivered = [];
   registerTestAuthDeliverySink((payload) => delivered.push(payload));
+  registerAuthDeliveryAdapter((payload) => {
+    delivered.push(payload);
+    return { delivered: true, channel: 'configured-adapter' };
+  });
 
   const prevEnv = process.env.NODE_ENV;
-  for (const envName of ['development', 'production', 'test']) {
-    process.env.NODE_ENV = envName;
+  try {
+    for (const envName of ['development', 'production', 'test']) {
+      process.env.NODE_ENV = envName;
 
-    const existingRes = await request(app)
-      .post('/api/auth/request-password-reset')
-      .send({ email: fx.users.U101.email });
-    const missingRes = await request(app)
-      .post('/api/auth/request-password-reset')
-      .send({ email: 'nonexistent.user@test.safehome.local' });
+      const existingRes = await request(app)
+        .post('/api/auth/request-password-reset')
+        .send({ email: fx.users.U101.email });
+      const missingRes = await request(app)
+        .post('/api/auth/request-password-reset')
+        .send({ email: 'nonexistent.user@test.safehome.local' });
 
-    assert.equal(existingRes.status, 200);
-    assert.equal(missingRes.status, 200);
-    assert.deepEqual(existingRes.body.data, missingRes.body.data);
-    assert.equal(existingRes.body.data.demoResetToken, undefined);
+      assert.equal(existingRes.status, 200);
+      assert.equal(missingRes.status, 200);
+      assert.deepEqual(existingRes.body.data, missingRes.body.data);
+      assert.equal(existingRes.body.data.demoResetToken, undefined);
 
-    const inviteRes = await request(app)
-      .post('/api/users/U101/resend-invite')
-      .set('Authorization', `Bearer ${fx.tokens.U001}`);
-    assert.equal(inviteRes.status, 200);
-    assert.equal(inviteRes.body.data.temporaryPassword, undefined);
+      const inviteRes = await request(app)
+        .post('/api/users/U101/resend-invite')
+        .set('Authorization', `Bearer ${fx.tokens.U001}`);
+      assert.equal(inviteRes.status, 200);
+      assert.equal(inviteRes.body.data.temporaryPassword, undefined);
+      assert.equal(inviteRes.body.data.token, undefined);
+    }
+    process.env.NODE_ENV = 'test';
+
+    // Captured single-use token from test delivery sink works once and rejects replay
+    await request(app).post('/api/auth/request-password-reset').send({ email: fx.users.U101.email });
+    const resetEvent = delivered.filter((d) => d.type === 'PASSWORD_RESET').at(-1);
+    assert.ok(resetEvent?.token);
+
+    const okReset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: resetEvent.token, newPassword: 'NewStrongPass@99' });
+    assert.equal(okReset.status, 200);
+
+    const replayReset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: resetEvent.token, newPassword: 'AnotherPass@99' });
+    assert.equal(replayReset.status, 400);
+
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({ email: fx.users.U101.email, password: 'NewStrongPass@99' });
+    assert.equal(loginRes.status, 200);
+  } finally {
+    clearAuthDeliveryAdapter();
+    clearTestAuthDeliverySink();
+    process.env.NODE_ENV = prevEnv;
   }
-  process.env.NODE_ENV = 'test';
-
-  // Captured single-use token from test delivery sink works once and rejects replay
-  await request(app).post('/api/auth/request-password-reset').send({ email: fx.users.U101.email });
-  const resetEvent = delivered.filter((d) => d.type === 'PASSWORD_RESET').at(-1);
-  assert.ok(resetEvent?.token);
-
-  const okReset = await request(app)
-    .post('/api/auth/reset-password')
-    .send({ token: resetEvent.token, newPassword: 'NewStrongPass@99' });
-  assert.equal(okReset.status, 200);
-
-  const replayReset = await request(app)
-    .post('/api/auth/reset-password')
-    .send({ token: resetEvent.token, newPassword: 'AnotherPass@99' });
-  assert.equal(replayReset.status, 400);
-
-  const loginRes = await request(app)
-    .post('/api/auth/login')
-    .send({ email: fx.users.U101.email, password: 'NewStrongPass@99' });
-  assert.equal(loginRes.status, 200);
-
-  process.env.NODE_ENV = prevEnv;
 });
 
 test('F2 (Payment Simulation): Disabled by default in dev & prod, blocks unsafe prod flags & live/remote DB abuse', async () => {

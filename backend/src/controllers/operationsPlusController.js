@@ -12,7 +12,10 @@ import { writeAudit } from '../utils/audit.js';
 import { AppError, asyncHandler, created, nextPublicId, ok, requireFields } from '../utils/http.js';
 
 const ADMINS = ['MAIN_ADMIN', 'FACILITY_MANAGER'];
-const blockOrGlobal = (user) => ({ $or: [{ blockId: user.blockId }, { blockId: null }] });
+const blockOrGlobal = (user) => ({
+  communityId: user.communityId || '__none__',
+  $or: [{ blockId: user.blockId || '__none__' }, { blockId: null }],
+});
 const fmtDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const audit = (req, action, entityType, entityId, message) => writeAudit({ action, entityType, entityId, actorId: req.user.userId, message });
 const notifyEach = async (roles, payload) => { for (const role of roles) await createSystemNotification({ role, ...payload }); }; // sequential: ids are allocated in order
@@ -88,16 +91,22 @@ export const decideMove = (decision) => asyncHandler(async (req, res) => {
   record.timeline.push({ message: `${record.status} by ${req.user.name}${note ? `: ${note}` : ''}${decision === 'approve' && record.pendingDues ? ` (dues ₹${record.pendingDues} overridden)` : ''}`, actor: req.user.userId });
   await record.save();
   if (decision !== 'cancel' || req.user.role !== 'RESIDENT') await createSystemNotification({ userId: record.residentId, title: `${record.type} ${record.requestId} ${record.status.toLowerCase()}`, message: decision === 'approve' ? `Confirmed for ${fmtDate(record.scheduledDate)} ${record.timeSlot}. Security has been informed.` : note || `Your request is now ${record.status.toLowerCase()}.`, type: 'MOVE', entityType: 'MoveRequest', entityId: record.requestId });
-  if (decision === 'approve') await createSystemNotification({ role: 'SECURITY', title: `Expected ${record.type}: ${record.apartmentId}`, message: `${record.residentName} on ${fmtDate(record.scheduledDate)} ${record.timeSlot}${record.vehicleNumber ? `, vehicle ${record.vehicleNumber}` : ''}${record.needsLift ? ', service lift booked' : ''}.`, type: 'MOVE', entityType: 'MoveRequest', entityId: record.requestId });
+  if (decision === 'approve') await createSystemNotification({ role: 'SECURITY', communityId: record.communityId || null, blockId: record.blockId || null, title: `Expected ${record.type}: ${record.apartmentId}`, message: `${record.residentName} on ${fmtDate(record.scheduledDate)} ${record.timeSlot}${record.vehicleNumber ? `, vehicle ${record.vehicleNumber}` : ''}${record.needsLift ? ', service lift booked' : ''}.`, type: 'MOVE', entityType: 'MoveRequest', entityId: record.requestId });
   await audit(req, `MOVE_${record.status.toUpperCase()}`, 'MoveRequest', record.requestId, `${record.requestId} ${record.status}.`);
   ok(res, record);
 });
 
 // ======================= Parcels =======================
 const parcelFilter = (user) => {
-  if (ADMINS.includes(user.role)) return {};
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
   if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(user.role)) return blockOrGlobal(user);
-  if (user.role === 'RESIDENT') return { $or: [{ residentId: user.userId }, ...(user.apartmentId ? [{ apartmentId: user.apartmentId }] : [])] };
+  if (user.role === 'RESIDENT') {
+    return {
+      communityId: user.communityId || '__none__',
+      $or: [{ residentId: user.userId }, ...(user.apartmentId ? [{ apartmentId: user.apartmentId }] : [])],
+    };
+  }
   return { _id: null };
 };
 const hideCode = (p, user) => (['RESIDENT'].includes(user.role) ? p : { ...p, pickupCode: undefined });
@@ -108,8 +117,9 @@ export const listParcels = asyncHandler(async (req, res) => {
 });
 export const logParcel = asyncHandler(async (req, res) => {
   requireFields(req.body, ['apartmentId']);
-  const resident = await Resident.findOne({ apartmentId: req.body.apartmentId, status: { $ne: 'Inactive' } }).sort({ createdAt: -1 }).lean();
-  const apartment = await Apartment.findOne({ apartmentId: req.body.apartmentId }).lean();
+  const communityClause = req.user.role === 'MAIN_ADMIN' ? {} : { communityId: req.user.communityId || '__none__' };
+  const resident = await Resident.findOne({ ...communityClause, apartmentId: req.body.apartmentId, status: { $ne: 'Inactive' } }).sort({ createdAt: -1 }).lean();
+  const apartment = await Apartment.findOne({ ...communityClause, apartmentId: req.body.apartmentId }).lean();
   if (!resident && !apartment) throw new AppError(404, `Apartment ${req.body.apartmentId} not found.`);
   const blockId = resident?.blockId || apartment?.blockId || null;
   if (['BLOCK_SUB_ADMIN', 'SECURITY'].includes(req.user.role) && req.user.blockId && blockId && blockId !== req.user.blockId) throw new AppError(403, `Apartment ${req.body.apartmentId} is outside your block.`);
@@ -145,7 +155,12 @@ export const returnParcel = asyncHandler(async (req, res) => {
 
 // ======================= Preventive maintenance / AMC =======================
 const DAY = 86400000;
-const pmFilter = (user) => (['MAIN_ADMIN', 'FACILITY_MANAGER', 'TECHNICIAN'].includes(user.role) ? {} : user.role === 'BLOCK_SUB_ADMIN' ? blockOrGlobal(user) : { _id: null });
+const pmFilter = (user) => {
+  if (user.role === 'MAIN_ADMIN') return {};
+  if (user.role === 'FACILITY_MANAGER') return { communityId: user.communityId || '__none__' };
+  if (['BLOCK_SUB_ADMIN', 'TECHNICIAN'].includes(user.role)) return blockOrGlobal(user);
+  return { _id: null };
+};
 const addDays = (d, n) => new Date(new Date(d).getTime() + n * DAY);
 function decorate(s) {
   const now = Date.now(); const due = new Date(s.nextDueAt).getTime(); const days = Math.ceil((due - now) / DAY);
@@ -214,7 +229,7 @@ export async function runMaintenanceReminders() {
   for (const s of due) {
     if (s.lastReminderFor && new Date(s.lastReminderFor).getTime() === new Date(s.nextDueAt).getTime()) continue;
     const overdue = new Date(s.nextDueAt) < new Date();
-    await notifyEach(['FACILITY_MANAGER'], { title: `${overdue ? 'Overdue' : 'Due'}: ${s.assetName} service`, message: `${s.frequency} ${s.category} maintenance ${overdue ? 'was due' : 'is due'} on ${fmtDate(s.nextDueAt)}${s.location ? ` (${s.location})` : ''}. ${s.scheduleId}`, type: 'MAINTENANCE', entityType: 'MaintenanceSchedule', entityId: s.scheduleId });
+    await notifyEach(['FACILITY_MANAGER'], { communityId: s.communityId || null, blockId: s.blockId || null, title: `${overdue ? 'Overdue' : 'Due'}: ${s.assetName} service`, message: `${s.frequency} ${s.category} maintenance ${overdue ? 'was due' : 'is due'} on ${fmtDate(s.nextDueAt)}${s.location ? ` (${s.location})` : ''}. ${s.scheduleId}`, type: 'MAINTENANCE', entityType: 'MaintenanceSchedule', entityId: s.scheduleId });
     s.lastReminderFor = s.nextDueAt; await s.save(); sent += 1;
   }
   return { checked: due.length, sent };

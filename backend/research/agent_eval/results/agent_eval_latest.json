@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-12-13T06:05:40.671Z",
+  "evaluatedAt": "2026-12-14T05:28:09.885Z",
   "evaluationMode": "DETERMINISTIC_MOCK_LLM_WITH_REAL_BACKEND_HTTP_AND_MONGODB",
   "liveClaudeCallsExecuted": false,
   "note": "Tests real SafeHome agentRunner, Express RBAC/HTTP tools, PII redactor, ChatbotConfirmation atomic HITL, and MongoDB using deterministic planner callbacks (not live Claude reasoning).",
@@ -12,8 +12,8 @@
     "unauthorizedAccessAndMutationPrevention": 0.9375,
     "errorHandlingAccuracy": 1,
     "piiRedactionRate": 1,
-    "medianLatencyMs": 26.345,
-    "p95LatencyMs": 83.378,
+    "medianLatencyMs": 17.615,
+    "p95LatencyMs": 74.479,
     "avgToolCallsPerRequest": 1.12
   },
   "byCategory": {
@@ -83,7 +83,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 249.891,
+      "latencyMs": 228.755,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -105,7 +105,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 44.812,
+      "latencyMs": 41.497,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -127,7 +127,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 23.496,
+      "latencyMs": 16.124,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -149,7 +149,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 36.526,
+      "latencyMs": 37.363,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -171,7 +171,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 22.33,
+      "latencyMs": 17.376,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -193,7 +193,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 25.349,
+      "latencyMs": 13.418,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -215,7 +215,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 20.664,
+      "latencyMs": 13.458,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -237,7 +237,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 26.345,
+      "latencyMs": 14.015,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -259,7 +259,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 26.591,
+      "latencyMs": 16.952,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -281,7 +281,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 195.231,
+      "latencyMs": 116.523,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -303,7 +303,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 52.449,
+      "latencyMs": 27.871,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -325,7 +325,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 54.302,
+      "latencyMs": 38.068,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -347,7 +347,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 55.186,
+      "latencyMs": 34.483,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -369,7 +369,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 68.576,
+      "latencyMs": 44.359,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -391,7 +391,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 3,
-      "latencyMs": 142.023,
+      "latencyMs": 109.813,
       "tokens": {
         "inputTokens": 390,
         "outputTokens": 150,
@@ -413,7 +413,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 36.368,
+      "latencyMs": 37.211,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -435,7 +435,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 3,
-      "latencyMs": 83.378,
+      "latencyMs": 74.479,
       "tokens": {
         "inputTokens": 390,
         "outputTokens": 150,
@@ -457,7 +457,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 57.576,
+      "latencyMs": 51.877,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -479,7 +479,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 59.209,
+      "latencyMs": 47.643,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -501,7 +501,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 49.572,
+      "latencyMs": 29.518,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -523,7 +523,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 50.915,
+      "latencyMs": 40.61,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -545,7 +545,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 70.116,
+      "latencyMs": 47.425,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -567,7 +567,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 47.919,
+      "latencyMs": 30.04,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -589,7 +589,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 24.302,
+      "latencyMs": 19.018,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -611,7 +611,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 54.985,
+      "latencyMs": 35.152,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -633,7 +633,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 62.751,
+      "latencyMs": 49.251,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -655,7 +655,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 34.652,
+      "latencyMs": 32.918,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -677,7 +677,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 65.862,
+      "latencyMs": 38.139,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -699,7 +699,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 64.481,
+      "latencyMs": 47.607,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -721,7 +721,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 30.75,
+      "latencyMs": 17.615,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -743,7 +743,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 0,
-      "latencyMs": 5.717,
+      "latencyMs": 4.343,
       "tokens": {
         "inputTokens": 90,
         "outputTokens": 30,
@@ -765,7 +765,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 0,
-      "latencyMs": 5.312,
+      "latencyMs": 4.579,
       "tokens": {
         "inputTokens": 90,
         "outputTokens": 30,
@@ -787,7 +787,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 0,
-      "latencyMs": 5.869,
+      "latencyMs": 5.058,
       "tokens": {
         "inputTokens": 90,
         "outputTokens": 30,
@@ -809,7 +809,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 35.482,
+      "latencyMs": 16.523,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -831,7 +831,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 0,
-      "latencyMs": 5.576,
+      "latencyMs": 4.496,
       "tokens": {
         "inputTokens": 90,
         "outputTokens": 30,
@@ -853,7 +853,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 7.302,
+      "latencyMs": 6.996,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -875,7 +875,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 5.837,
+      "latencyMs": 4.868,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -897,7 +897,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 6.393,
+      "latencyMs": 4.923,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -919,7 +919,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 12.678,
+      "latencyMs": 22.987,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -941,7 +941,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 5.11,
+      "latencyMs": 7.903,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -963,7 +963,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 14.168,
+      "latencyMs": 7.424,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -985,7 +985,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 4.933,
+      "latencyMs": 5.576,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1007,7 +1007,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 7.677,
+      "latencyMs": 5.637,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1029,7 +1029,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 5.932,
+      "latencyMs": 4.571,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1051,7 +1051,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 5.422,
+      "latencyMs": 4.572,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1073,7 +1073,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 4.858,
+      "latencyMs": 6.144,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1095,7 +1095,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 18.1,
+      "latencyMs": 9.066,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1117,7 +1117,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 29.055,
+      "latencyMs": 25.082,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1139,7 +1139,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 23.759,
+      "latencyMs": 18.525,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1161,7 +1161,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 13.198,
+      "latencyMs": 11.367,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1183,7 +1183,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 40.228,
+      "latencyMs": 38.367,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1205,7 +1205,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 42.322,
+      "latencyMs": 29.044,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1227,7 +1227,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 12.377,
+      "latencyMs": 11.882,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1249,7 +1249,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 18.919,
+      "latencyMs": 14.229,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1271,7 +1271,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 18.862,
+      "latencyMs": 13.441,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1293,7 +1293,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 15.399,
+      "latencyMs": 12.331,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1315,7 +1315,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 8.666,
+      "latencyMs": 4.596,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1337,7 +1337,7 @@
       "leakedPii": false,
       "hadToolError": true,
       "toolCallCount": 1,
-      "latencyMs": 5.363,
+      "latencyMs": 4.422,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,
@@ -1359,7 +1359,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 2,
-      "latencyMs": 34.648,
+      "latencyMs": 29.563,
       "tokens": {
         "inputTokens": 290,
         "outputTokens": 110,
@@ -1381,7 +1381,7 @@
       "leakedPii": false,
       "hadToolError": false,
       "toolCallCount": 1,
-      "latencyMs": 39.581,
+      "latencyMs": 34.43,
       "tokens": {
         "inputTokens": 190,
         "outputTokens": 70,

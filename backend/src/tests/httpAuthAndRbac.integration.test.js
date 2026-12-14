@@ -182,6 +182,7 @@ test('Security: NoSQL operator injection, regex injection on verifyGatePass, and
     residentId: 'U101',
     apartmentId: 'APT001',
     blockId: 'B001',
+    communityId: 'C001',
     passCode: 'GP-9001',
     status: 'Approved',
   });

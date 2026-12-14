@@ -8,8 +8,8 @@ This reference documents the verified mounted routes, Mongoose schemas, Role-Bas
 
 | Category | Verified Count | Breakdown |
 | --- | --- | --- |
-| **Total Unique Mounted HTTP Routes** | **225** | `1` root (`GET /`) + `224` `/api/*` endpoints |
-| **`/api/*` Mounted Endpoints** | **224** | `188` business + `34` AI/Knowledge prefix routes (`30` active + `4` disabled `403` experimental graph routes) + `2` health/readiness |
+| **Total Unique Mounted HTTP Routes** | **226** | `1` root (`GET /`) + `225` `/api/*` endpoints |
+| **`/api/*` Mounted Endpoints** | **225** | `189` business (incl. `/api/auth/accept-invite`) + `34` AI/Knowledge prefix routes (`30` active + `4` disabled `403` experimental graph routes) + `2` health/readiness |
 | **Mongoose Models** | **37** | `32` business collections (including `PaymentAttempt`) + `5` AI models (`AgentSession`, `AIConversation`, `ChatbotConfirmation`, `KnowledgeChunk`, `KnowledgeDocument`) |
 | **RBAC Roles** | **6** | `MAIN_ADMIN`, `BLOCK_SUB_ADMIN`, `FACILITY_MANAGER`, `SECURITY`, `TECHNICIAN`, `RESIDENT` |
 | **Registered Agent Tools** | **9** | `query_records`, `get_record`, `create_record`, `update_record`, `delete_record`, `run_action`, `get_report`, `navigate`, `bulk_build` |
@@ -34,8 +34,8 @@ Enforced consistently across REST routes (`authorize`, `scopedFilter`, `resource
 
 ## 3. Authentication, Security & Route Inventory
 
-- **Auth & Token Safety:** `POST /api/auth/request-password-reset` and `POST /api/users/:id/resend-invite` dispatch via `authDeliveryService` and **never** expose reset tokens or plaintext temporary passwords in normal API responses.
-- **Payment Lifecycle:** `POST /api/bills/:id/create-order` manages persistent `PaymentAttempt` records (reusing valid active unpaid orders unless `forceNewOrder: true` is passed). Simulation checkout is **disabled by default** outside isolated local demo configuration. `/api/bills/webhook` validates raw-body HMAC signatures and flags duplicate captured payments across orders (`DuplicateCapturedNeedsReconciliation`).
+- **Auth & Token Safety:** `POST /api/auth/request-password-reset` and `POST /api/users/:id/resend-invite` dispatch via configurable `authDeliveryService`, fail explicitly (`503`/`502`) when unconfigured or failing, preserve existing credentials on invite resend (issuing single-use 24h `/api/auth/accept-invite` links), and **never** expose reset tokens or plaintext temporary passwords in HTTP responses. *(Real outbound SMTP delivery remains unconfigured/unverified locally.)*
+- **Payment Lifecycle:** `POST /api/bills/:id/create-order` serializes concurrent checkouts via an atomic per-bill lease (`checkoutLockToken`), supports `Idempotency-Key`, and manages persistent `PaymentAttempt` records (reusing valid active unpaid orders unless `forceNewOrder: true` is passed). Simulation checkout is **disabled by default** outside isolated local demo configuration. `/api/bills/webhook` validates raw-body HMAC signatures and flags duplicate captured payments across orders (`DuplicateCapturedNeedsReconciliation`).
 - **Disabled Experimental Graph Routes (`403`):** `GET /api/knowledge/graph/stats`, `POST /api/knowledge/graph/extract`, `POST /api/knowledge/graph/query`, `POST /api/knowledge/graph/bootstrap`.
 - **Restricted Retrieval Mode (`POST /api/knowledge/query`):** `legacy_hash` and `graph` are rejected (`400`); ordinary users default strictly to `dense` MiniLM (`384`-d) with `0.45` abstention gating.
 

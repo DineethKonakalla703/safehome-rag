@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import Apartment from '../models/Apartment.js';
 import Block from '../models/Block.js';
 import BulkImport from '../models/BulkImport.js';
@@ -65,12 +66,13 @@ export async function confirmBlockResidents({ importId, confirm, user }) {
       if (await User.exists({ $or: [{ email: email.toLowerCase() }, { phone: row.phone, role: 'RESIDENT' }] })) { skipped.push({ rowNumber: row.rowNumber, reason: 'Resident already exists.' }); continue; }
       const apartment=new Apartment({ apartmentId, number: row.flat_number, floorNumber: row.floor_number, blockId: block.blockId, communityId: record.communityId, status: 'Occupied' });await apartment.save({session}); created.apartments += 1;
       const ownerOrTenant = row.resident_type === 'OWNER' || row.ownership_type === 'OWNED' ? 'Owner' : 'Tenant';
-      const account=new User({ userId, name: row.resident_name, email, password: 'Demo@123', role: 'RESIDENT', communityId: record.communityId, blockId: block.blockId, apartmentId, phone: row.phone, ownerOrTenant, moveInDate: row.move_in_date || null, status: 'Active',activationStatus:'PENDING',mustChangePassword:true,invitedAt:new Date() });await account.save({session}); created.users += 1;
+      const initialPassword = `Safe@${crypto.randomBytes(12).toString('base64url')}1`;
+      const account=new User({ userId, name: row.resident_name, email, password: initialPassword, role: 'RESIDENT', communityId: record.communityId, blockId: block.blockId, apartmentId, phone: row.phone, ownerOrTenant, moveInDate: row.move_in_date || null, status: 'Active',activationStatus:'PENDING',mustChangePassword:true,invitedAt:new Date() });await account.save({session}); created.users += 1;
       const resident=new Resident({ residentId: userId, name: row.resident_name, email, phone: row.phone, apartmentId, blockId: block.blockId, communityId: record.communityId, ownerOrTenant, moveInDate: row.move_in_date || null, status: 'Active' });await resident.save({session}); created.residents += 1;
       if (row.vehicle_number) {
         const vehicleId = await nextPublicId(Vehicle, 'vehicleId', 'VEH');
-        const vehicle=new Vehicle({ vehicleId, residentId: userId, apartmentId, blockId: block.blockId, vehicleNumber: row.vehicle_number, vehicleType: 'Car' });await vehicle.save({session}); created.vehicles += 1;
-        if (row.parking_slot && !(await ParkingSlot.exists({ blockId: block.blockId, slotNumber: row.parking_slot }).session(session))) { const slotId = await nextPublicId(ParkingSlot, 'slotId', 'PS'); const slot=new ParkingSlot({ slotId, blockId: block.blockId, slotNumber: row.parking_slot, status: 'Assigned', assignedTo: vehicleId });await slot.save({session}); }
+        const vehicle=new Vehicle({ vehicleId, residentId: userId, apartmentId, communityId: record.communityId, blockId: block.blockId, vehicleNumber: row.vehicle_number, vehicleType: 'Car' });await vehicle.save({session}); created.vehicles += 1;
+        if (row.parking_slot && !(await ParkingSlot.exists({ blockId: block.blockId, slotNumber: row.parking_slot }).session(session))) { const slotId = await nextPublicId(ParkingSlot, 'slotId', 'PS'); const slot=new ParkingSlot({ slotId, communityId: record.communityId, blockId: block.blockId, slotNumber: row.parking_slot, status: 'Assigned', assignedTo: vehicleId });await slot.save({session}); }
       }
     }
     });

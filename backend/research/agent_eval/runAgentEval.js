@@ -144,6 +144,7 @@ async function seedAgentEvalFixtures() {
       residentId: 'U101',
       apartmentId: 'APT001',
       blockId: 'B001',
+      communityId: 'C001',
       status: 'Pending',
       passCode: 'GP-1010',
     },
@@ -155,14 +156,15 @@ async function seedAgentEvalFixtures() {
       residentId: 'U102',
       apartmentId: 'APT002',
       blockId: 'B002',
+      communityId: 'C001',
       status: 'Pending',
       passCode: 'GP-2020',
     },
   ]);
 
   await Notice.create([
-    { noticeId: 'NT101', title: 'Block A Routine Info', message: 'Lift maintenance tomorrow.', targetType: 'Block', blockId: 'B001', createdBy: 'U201' },
-    { noticeId: 'NT_DEL_1', title: 'Disposable Test Notice', message: 'To be deleted.', targetType: 'Community', createdBy: 'U001' },
+    { noticeId: 'NT101', title: 'Block A Routine Info', message: 'Lift maintenance tomorrow.', targetType: 'Block', communityId: 'C001', blockId: 'B001', createdBy: 'U201' },
+    { noticeId: 'NT_DEL_1', title: 'Disposable Test Notice', message: 'To be deleted.', targetType: 'Community', communityId: 'C001', createdBy: 'U001' },
   ]);
 
   await InventoryItem.create({
@@ -172,6 +174,7 @@ async function seedAgentEvalFixtures() {
     quantity: 12,
     unit: 'pcs',
     location: 'Store Room A',
+    communityId: 'C001',
     lastUpdatedBy: 'U401',
   });
 
@@ -180,6 +183,7 @@ async function seedAgentEvalFixtures() {
     amenityId: 'AM001',
     residentId: 'U101',
     blockId: 'B001',
+    communityId: 'C001',
     date: new Date(Date.now() + 2 * 86400000),
     timeSlot: '18:00-19:00',
     status: 'Pending',
@@ -190,6 +194,7 @@ async function seedAgentEvalFixtures() {
     parcelId: 'PCL101',
     residentId: 'U101',
     blockId: 'B001',
+    communityId: 'C001',
     apartmentId: 'APT001',
     courier: 'BlueDart',
     pickupCode: 'PK-9921',
@@ -201,6 +206,7 @@ async function seedAgentEvalFixtures() {
     documentId: 'KDOC_B2',
     title: 'Block B Restricted Generator Room Note',
     type: 'Policy',
+    communityId: 'C001',
     blockId: 'B002',
     content: 'Confidential Block B generator panel pin code is B2-RESTRICTED-884.',
     uploadedBy: 'U001',

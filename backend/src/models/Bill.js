@@ -22,6 +22,8 @@ const schema = new mongoose.Schema({
   orderId: { type: String, default: null },
   paymentId: { type: String, default: null },
   reconciliationRequired: { type: Boolean, default: false },
+  checkoutLockToken: { type: String, default: null },
+  checkoutLockExpiresAt: { type: Date, default: null },
   taxInvoiceNumber: { type: String, default: null },
   taxBreakdown: {
     baseAmount: Number,

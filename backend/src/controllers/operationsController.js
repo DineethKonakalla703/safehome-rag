@@ -17,7 +17,7 @@ async function updateAndAudit({ Model, filter, update, action, entityType, entit
 import { notifyVisitorEvent } from '../services/notificationService.js';
 import { escapeRegExp } from '../services/amenityBookingService.js';
 
-const visitorScope = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId', scopeByCommunity: false });
+const visitorScope = (user) => scopedFilter(user, { residentField: 'residentId', blockField: 'blockId' });
 
 export const approveVisitor = asyncHandler(async (req, res) => {
   const record = await updateAndAudit({
@@ -92,31 +92,45 @@ export const exitVisitor = asyncHandler(async (req, res) => {
 
 export const assignParking = asyncHandler(async (req, res) => {
   requireFields(req.body, ['vehicleId']);
-  const vehicle = await Vehicle.findOne({ vehicleId: req.body.vehicleId });
+  const blockScope = scopedFilter(req.user, { blockField: 'blockId' });
+  const [vehicle, slot] = await Promise.all([
+    Vehicle.findOne({ vehicleId: req.body.vehicleId, ...(req.user.role === 'MAIN_ADMIN' ? {} : { communityId: req.user.communityId || '__none__' }) }),
+    ParkingSlot.findOne({ slotId: req.params.id, ...blockScope }),
+  ]);
   if (!vehicle) throw new AppError(404, 'Vehicle not found.');
-  const slot = await ParkingSlot.findOne({ slotId: req.params.id, ...scopedFilter(req.user, { blockField: 'blockId', scopeByCommunity: false }) });
   if (!slot) throw new AppError(404, 'Parking slot not found.');
+  if (!vehicle.communityId || !slot.communityId || vehicle.communityId !== slot.communityId) {
+    throw new AppError(403, 'Vehicle and parking slot must belong to the same community.');
+  }
   if (vehicle.blockId !== slot.blockId) throw new AppError(400, 'Vehicle and parking slot must be in the same block.');
   if (slot.status === 'Assigned' && slot.assignedTo !== vehicle.vehicleId) throw new AppError(409, 'Parking slot is already assigned.');
   slot.status = 'Assigned'; slot.assignedTo = vehicle.vehicleId; vehicle.parkingSlotId = slot.slotId;
-  await Promise.all([slot.save(), vehicle.save(), writeAudit({ action: 'PARKING_ASSIGNED', entityType: 'ParkingSlot', entityId: slot.slotId, actorId: req.user.userId, message: `${slot.slotId} assigned to ${vehicle.vehicleId}.` })]);
+  await Promise.all([slot.save(), vehicle.save(), writeAudit({ action: 'PARKING_ASSIGNED', entityType: 'ParkingSlot', entityId: slot.slotId, actorId: req.user.userId, communityId: slot.communityId, blockId: slot.blockId, message: `${slot.slotId} assigned to ${vehicle.vehicleId}.` })]);
   ok(res, slot);
 });
 
 export const updateBookingStatus = asyncHandler(async (req, res) => {
   requireFields(req.body, ['status']);
   if (!['Pending', 'Approved', 'Rejected', 'Cancelled'].includes(req.body.status)) throw new AppError(400, 'Invalid booking status.');
-  ok(res, await updateAndAudit({ Model: AmenityBooking, filter: { bookingId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId', scopeByCommunity: false }) }, update: { status: req.body.status }, action: 'BOOKING_STATUS_UPDATED', entityType: 'AmenityBooking', entityId: req.params.id, actorId: req.user.userId, message: `Booking ${req.params.id} updated to ${req.body.status}.` }));
+  ok(res, await updateAndAudit({ Model: AmenityBooking, filter: { bookingId: req.params.id, ...scopedFilter(req.user, { residentField: 'residentId', blockField: 'blockId' }) }, update: { status: req.body.status }, action: 'BOOKING_STATUS_UPDATED', entityType: 'AmenityBooking', entityId: req.params.id, actorId: req.user.userId, message: `Booking ${req.params.id} updated to ${req.body.status}.` }));
 });
 
 export const useInventory = asyncHandler(async (req, res) => {
   requireFields(req.body, ['quantity']);
   const quantity = Number(req.body.quantity);
   if (!Number.isFinite(quantity) || quantity <= 0) throw new AppError(400, 'Usage quantity must be greater than zero.');
-  const item = await InventoryItem.findOne({ itemId: req.params.id });
+  const inventoryFilter =
+    req.user.role === 'MAIN_ADMIN'
+      ? { itemId: req.params.id }
+      : {
+          itemId: req.params.id,
+          communityId: req.user.communityId || '__none__',
+          ...(req.user.blockId ? { $or: [{ blockId: req.user.blockId }, { blockId: null }] } : {}),
+        };
+  const item = await InventoryItem.findOne(inventoryFilter);
   if (!item) throw new AppError(404, 'Inventory item not found.');
   if (item.quantity < quantity) throw new AppError(409, 'Insufficient stock.');
   item.quantity -= quantity; item.lastUpdatedBy = req.user.userId; await item.save();
-  await writeAudit({ action: 'INVENTORY_USED', entityType: 'InventoryItem', entityId: item.itemId, actorId: req.user.userId, message: `${quantity} ${item.unit} used from ${item.itemId}.` });
+  await writeAudit({ action: 'INVENTORY_USED', entityType: 'InventoryItem', entityId: item.itemId, actorId: req.user.userId, communityId: item.communityId || null, blockId: item.blockId || null, message: `${quantity} ${item.unit} used from ${item.itemId}.` });
   ok(res, item);
 });

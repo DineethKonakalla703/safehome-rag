@@ -1,6 +1,72 @@
 import { ACTIONS, REPORTS, RESOURCES, pageAllowed } from './catalog.js';
 import { INTERNAL_AGENT_TOKEN } from '../../middleware/security.js';
+import { AppError } from '../../utils/http.js';
 import { frameUntrustedText, minimizeCrmRecord, redactPiiText } from '../security/piiRedactor.js';
+
+const PLACEHOLDER_OR_REDACTED_RE = /\[REDACTED(?:_[A-Z]+)?\]|\[\[PII_[A-Z0-9_]+\]\]/i;
+const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function assertNoUnresolvedPlaceholders(value, path = 'input') {
+  if (typeof value === 'string') {
+    if (PLACEHOLDER_OR_REDACTED_RE.test(value)) {
+      throw new AppError(
+        400,
+        `Unresolved or redacted placeholder in ${path} cannot be saved. Ask the user to re-enter the value or submit via the CRM form.`
+      );
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((v, idx) => assertNoUnresolvedPlaceholders(v, `${path}[${idx}]`));
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      assertNoUnresolvedPlaceholders(v, `${path}.${k}`);
+    }
+  }
+}
+
+function validateContactDataObject(data, resource) {
+  if (!data || typeof data !== 'object') return;
+  if ('password' in data || 'passwordResetTokenHash' in data) {
+    throw new AppError(400, 'Direct credential or password mutations are unsupported in Copilot; direct the user to Account Settings (/login).');
+  }
+  if (data.phone !== undefined && data.phone !== null && data.phone !== '') {
+    const rawPhone = String(data.phone).trim();
+    const cleaned = rawPhone.replace(/\D/g, '');
+    if (resource === 'visitors') {
+      const last10 = cleaned.slice(-10);
+      if (!/^[6-9]\d{9}$/.test(last10)) {
+        throw new AppError(400, 'Visitor phone must be a valid 10-digit Indian mobile number starting with 6-9. You can also register directly via /visitors.');
+      }
+    } else if (!/^\+?[0-9\s().-]{7,18}$/.test(rawPhone) || cleaned.length < 10 || cleaned.length > 15) {
+      throw new AppError(400, `Phone number for ${resource || 'record'} must contain 10-15 valid digits.`);
+    }
+  }
+  if (data.email !== undefined && data.email !== null && data.email !== '') {
+    if (!VALID_EMAIL_RE.test(String(data.email).trim())) {
+      throw new AppError(400, `Invalid email format for ${resource || 'record'}.`);
+    }
+  }
+}
+
+export function validateResolvedToolArguments(name, input = {}) {
+  assertNoUnresolvedPlaceholders(input, name);
+  if (name === 'create_record' || name === 'update_record') {
+    validateContactDataObject(input.data, input.resource);
+  } else if (name === 'run_action') {
+    validateContactDataObject(input.data, input.action);
+  } else if (name === 'bulk_build' && Array.isArray(input.nodes)) {
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        validateContactDataObject(n?.data, n?.resource);
+        if (Array.isArray(n?.children)) walk(n.children);
+      }
+    };
+    walk(input.nodes);
+  }
+}
 
 const resourceKeys = Object.keys(RESOURCES);
 const actionKeys = Object.keys(ACTIONS);
@@ -326,10 +392,15 @@ async function queryRecords(ctx, input) {
   const desc = input.sort_desc !== false;
   filtered.sort((a, b) => { const x = a[sortBy] ?? ''; const y = b[sortBy] ?? ''; return (x > y ? 1 : x < y ? -1 : 0) * (desc ? -1 : 1); });
   const limit = Math.min(Number(input.limit) || 15, 50);
+  const disambiguationHint =
+    ['residents', 'visitors', 'staff', 'users'].includes(input.resource) && filtered.length > 1 && input.search
+      ? `Multiple matching ${input.resource} records (${filtered.length}) matched; confirm exact ID (${resource.idField}) or apartmentId before acting.`
+      : undefined;
   return {
     totalVisible: all.length,
     matched: filtered.length,
     returned: Math.min(limit, filtered.length),
+    ...(disambiguationHint ? { disambiguationHint } : {}),
     breakdown: { status: countBy(filtered, 'status') || countBy(filtered, 'paymentStatus'), severity: countBy(filtered, 'severity'), blockId: countBy(filtered, 'blockId') },
     records: filtered.slice(0, limit).map((r) => compact(minimizeCrmRecord(input.resource, r))),
   };
@@ -445,6 +516,11 @@ export function precheckTool(user, name, input = {}) {
 export async function executeTool(ctx, name, input = {}) {
   const blocked = precheckTool(ctx.user, name, input);
   if (blocked) throw new Error(blocked);
+  if (['create_record', 'update_record', 'run_action', 'bulk_build'].includes(name)) {
+    validateResolvedToolArguments(name, input);
+  } else if (name === 'query_records') {
+    assertNoUnresolvedPlaceholders(input, 'query_records');
+  }
   switch (name) {
     case 'query_records': return queryRecords(ctx, input);
     case 'get_record': return getRecord(ctx, input);

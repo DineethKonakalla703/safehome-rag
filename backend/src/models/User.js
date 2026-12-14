@@ -22,6 +22,8 @@ const userSchema = new mongoose.Schema({
   mustChangePassword: { type: Boolean, default: false },
   passwordResetTokenHash: { type: String, default: null, select: false },
   passwordResetExpiresAt: { type: Date, default: null, select: false },
+  inviteTokenHash: { type: String, default: null, select: false },
+  inviteExpiresAt: { type: Date, default: null, select: false },
   invitedAt: { type: Date, default: null },
   activatedAt: { type: Date, default: Date.now },
 }, { timestamps: true, versionKey: false });

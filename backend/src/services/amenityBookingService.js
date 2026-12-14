@@ -1,5 +1,6 @@
 import Amenity from '../models/Amenity.js';
 import AmenityBooking from '../models/AmenityBooking.js';
+import Block from '../models/Block.js';
 import User from '../models/User.js';
 import { AppError, nextPublicId } from '../utils/http.js';
 
@@ -34,19 +35,27 @@ export async function prepareAmenityBookingData({ payload = {}, user }) {
   if (!blockId) {
     throw new AppError(400, 'blockId is required for amenity booking.');
   }
+  const block = await Block.findOne({ blockId }).select('blockId communityId').lean();
+  if (!block || (resident.communityId && block.communityId !== resident.communityId)) {
+    throw new AppError(403, 'Block does not belong to resident community.');
+  }
 
   let amenity = null;
+  const amenityScope = resident.communityId ? { communityId: resident.communityId } : {};
   if (payload.amenityId) {
     amenity = await Amenity.findOne({ amenityId: payload.amenityId }).lean();
   } else {
     const searchTerm = String(payload.amenity || payload.amenityName || payload.name || '').trim();
     if (searchTerm) {
-      amenity = await Amenity.findOne({ name: new RegExp(escapeRegExp(searchTerm), 'i') }).lean();
+      amenity = await Amenity.findOne({ ...amenityScope, name: new RegExp(escapeRegExp(searchTerm), 'i') }).lean();
     }
   }
 
   if (!amenity) {
     throw new AppError(404, 'Amenity not found.');
+  }
+  if (!amenity.communityId || amenity.communityId !== resident.communityId) {
+    throw new AppError(403, 'Amenity belongs to a different community.');
   }
   if (amenity.status === 'Maintenance' || amenity.status === 'Closed') {
     throw new AppError(409, `${amenity.name} is currently unavailable (${amenity.status}).`);
@@ -91,6 +100,7 @@ export async function prepareAmenityBookingData({ payload = {}, user }) {
     amenityName: amenity.name,
     residentId,
     blockId,
+    communityId: resident.communityId,
     date: bookingDate,
     timeSlot,
     status,
@@ -106,6 +116,7 @@ export async function createAmenityBooking({ payload = {}, user }) {
     amenityId: data.amenityId,
     residentId: data.residentId,
     blockId: data.blockId,
+    communityId: data.communityId,
     date: data.date,
     timeSlot: data.timeSlot,
     status: data.status,

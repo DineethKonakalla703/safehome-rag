@@ -94,7 +94,14 @@ while (cursor.hasNext()) {
 // db.paymentattempts.deleteMany({ reconciliationNote: "BACKFILLED_FROM_LEGACY_BILL" });
 ```
 
-### B. Safe Embedding Migration (`64`-d MD5 -> `384`-d MiniLM)
+### B. Legacy Multi-Community `communityId` Ownership Backfill (`D5`)
+Because secondary collections (`Amenity`, `AmenityBooking`, `Document`, `InventoryItem`, `Notice`, `ParkingSlot`, `Vehicle`, `Visitor`, `Notification`) fail closed for non-`MAIN_ADMIN` roles when `communityId` is `null`, **backfill pre-existing production records strictly from validated parent entities before rollout**:
+1. `ParkingSlot` <- lookup `Block.findOne({ blockId })` -> assign `block.communityId`.
+2. `Visitor`, `Vehicle`, `AmenityBooking` <- lookup `Block.findOne({ blockId })` / `Resident.findOne({ residentId })` (verifying parent consistency) -> assign `communityId`.
+3. `Notice`, `Document` <- lookup referenced `Block` / `Ticket` -> assign `communityId`.
+4. **Do NOT auto-assign ambiguous or unlinked legacy records** (`Amenity`, `InventoryItem`, or community-wide notices/documents lacking verifiable parent linkage). Quarantine or review them explicitly under `MAIN_ADMIN` before manually assigning `communityId`. Never execute uninspected backfill scripts against remote MongoDB Atlas.
+
+### C. Safe Embedding Migration (`64`-d MD5 -> `384`-d MiniLM)
 ```powershell
 cd backend
 # Dry-run first (refuses non-local URIs unless ALLOW_REMOTE_MIGRATION=true is explicitly set)
@@ -109,8 +116,8 @@ npm run migrate:embeddings -- --dry-run
 # 1. Backend tests & full V8 coverage across backend/src/**
 cd backend
 npm run test:unit           # 49 unit/feature tests (8 files)
-npm run test:integration    # 24 isolated Supertest + mongodb-memory-server tests (6 files)
-npm test                    # Combined 73 tests
+npm run test:integration    # 28 isolated Supertest + mongodb-memory-server tests (7 files)
+npm test                    # Combined 77 tests
 npm run test:coverage       # c8 --all coverage report -> coverage/coverage-summary.json
 
 # 2. Retrieval & application-level abstention benchmarks ($0 API cost; MiniLM inference only)

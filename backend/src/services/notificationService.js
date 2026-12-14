@@ -5,6 +5,8 @@ import { sendSmsAlert, sendWhatsAppAlert, sendWebPushNotification } from './comm
 export async function createSystemNotification({
   userId = null,
   role = null,
+  communityId = null,
+  blockId = null,
   title,
   message,
   type = 'INFO',
@@ -17,6 +19,8 @@ export async function createSystemNotification({
       notificationId,
       userId,
       role,
+      communityId,
+      blockId,
       title,
       message,
       type,
@@ -39,6 +43,8 @@ export async function notifyTicketCreated(ticket) {
   if (ticket.safetyRisk || ticket.severity === 'Critical') {
     await createSystemNotification({
       role: 'MAIN_ADMIN',
+      communityId: ticket.communityId || null,
+      blockId: ticket.blockId || null,
       title: `URGENT Safety Risk: ${ticket.ticketId}`,
       message: `${ticket.title} in Block ${ticket.blockId} has been classified as a Critical/High safety risk. Immediate response required.`,
       type: 'CRITICAL_SAFETY',
@@ -47,6 +53,8 @@ export async function notifyTicketCreated(ticket) {
     });
     await createSystemNotification({
       role: 'FACILITY_MANAGER',
+      communityId: ticket.communityId || null,
+      blockId: ticket.blockId || null,
       title: `URGENT Safety Incident: ${ticket.ticketId}`,
       message: `${ticket.title} in Block ${ticket.blockId} requires facility manager review.`,
       type: 'CRITICAL_SAFETY',
@@ -56,6 +64,8 @@ export async function notifyTicketCreated(ticket) {
   } else {
     await createSystemNotification({
       role: 'MAIN_ADMIN',
+      communityId: ticket.communityId || null,
+      blockId: ticket.blockId || null,
       title: `New Ticket: ${ticket.ticketId}`,
       message: `${ticket.title} logged for Unit ${ticket.apartmentId} (${ticket.category}).`,
       type: 'TICKET',
@@ -69,6 +79,8 @@ export async function notifyTechnicianAssigned(ticket, technicianName, techId) {
   // Alert Resident
   await createSystemNotification({
     userId: ticket.residentId,
+    communityId: ticket.communityId || null,
+    blockId: ticket.blockId || null,
     title: `Technician Assigned: ${ticket.ticketId}`,
     message: `${technicianName} has been assigned to your ticket "${ticket.title}".`,
     type: 'WORK_ORDER',
@@ -79,6 +91,8 @@ export async function notifyTechnicianAssigned(ticket, technicianName, techId) {
   // Alert Technician
   await createSystemNotification({
     role: 'TECHNICIAN',
+    communityId: ticket.communityId || null,
+    blockId: ticket.blockId || null,
     title: `New Work Order: ${ticket.ticketId}`,
     message: `You have been assigned to: ${ticket.title} (Unit ${ticket.apartmentId}).`,
     type: 'WORK_ORDER',

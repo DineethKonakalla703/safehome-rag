@@ -17,6 +17,7 @@ export const requestResetSchema = z.object({
 export const resetPasswordSchema = z.object({
   token: z.string().min(10, 'Valid reset token is required.'),
   newPassword: z.string().min(8, 'New password must contain at least 8 characters.'),
+  email: z.string().trim().email('Valid email is required.').optional(),
 });
 
 export const billStatusSchema = z.object({
